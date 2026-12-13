@@ -1319,21 +1319,22 @@
         const artWCells = CFG.COLS * S; // 420
         const artHCells = CFG.ROWS * S; // 270
 
-        const marginX = Math.round(W * 0.033);
+        // Minimális, nyomdabarát margók (~5 mm A2-n), hogy a mű és a névrács maximálisan kitöltse a lapot
+        const marginX = Math.round(W * 0.012);
         const hasHeader = Boolean(opts.title || opts.subtitle);
-        const topSpace = hasHeader ? Math.round(H * 0.070) : Math.round(H * 0.032);
-        const midGap = Math.round(H * 0.040);
-        const bottomMargin = Math.round(H * 0.036);
+        const topSpace = hasHeader ? Math.round(H * 0.054) : Math.round(H * 0.017);
+        const midGap = Math.round(H * 0.025);
+        const bottomMargin = Math.round(H * 0.017);
 
         const availW = W - marginX * 2;
         const availHPerBlock = (H - topSpace - midGap - bottomMargin) / 2;
 
-        // Egész pixeles méretezés a tűéles mozaikhoz
-        const pxSize = Math.max(1, Math.floor(Math.min(availW / artWCells, availHPerBlock / artHCells)));
-        const drawW = artWCells * pxSize;
-        const drawH = artHCells * pxSize;
+        const tilePx = Math.max(10, Math.floor(Math.min(availW / CFG.COLS, availHPerBlock / CFG.ROWS)));
+        const drawW = tilePx * CFG.COLS;
+        const drawH = tilePx * CFG.ROWS;
         const ox = Math.floor((W - drawW) / 2);
-        const artOy = Math.floor(topSpace + (availHPerBlock - drawH) / 2);
+        const totalStackH = drawH * 2 + midGap;
+        const artOy = Math.floor(topSpace + Math.max(0, (H - topSpace - bottomMargin - totalStackH) / 2));
         const namesOy = artOy + drawH + midGap;
 
         const titleColor = opts.dark ? "#f8fafc" : "#0f172a";
@@ -1343,45 +1344,51 @@
         const nameCellBorder = opts.dark ? "#334155" : "#cbd5e1";
         const numColor = opts.dark ? "#64748b" : "#94a3b8";
 
-        // 1. Fejléc
+        // 1. Kompakt fejléc
         if (hasHeader) {
           c.textAlign = "center";
           c.textBaseline = "middle";
-          const titleFontSize = Math.round(H * 0.024);
-          const subFontSize = Math.round(H * 0.0115);
+          const titleFontSize = Math.round(H * 0.021);
+          const subFontSize = Math.round(H * 0.010);
           const headerMidY = artOy / 2;
 
           if (opts.title) {
             c.fillStyle = titleColor;
             c.font = `800 ${titleFontSize}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
-            c.fillText(opts.title, W / 2, opts.subtitle ? headerMidY - subFontSize * 0.7 : headerMidY);
+            c.fillText(opts.title, W / 2, opts.subtitle ? headerMidY - subFontSize * 0.68 : headerMidY);
           }
           if (opts.subtitle) {
             c.fillStyle = subColor;
             c.font = `600 ${subFontSize}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
-            c.fillText(opts.subtitle, W / 2, opts.title ? headerMidY + titleFontSize * 0.6 : headerMidY);
+            c.fillText(opts.subtitle, W / 2, opts.title ? headerMidY + titleFontSize * 0.56 : headerMidY);
           }
         }
 
-        // 2. FELSŐ RÉSZ: Fekvő 14×9 közösségi pixel art mozaik
+        // 2. FELSŐ RÉSZ: Fekvő 14×9 pixel art mozaik (1:1 offscreen vászonról éles nearest-neighbor nagyítással)
+        const off = document.createElement("canvas");
+        off.width = artWCells;
+        off.height = artHCells;
+        const octx = off.getContext("2d");
+        octx.fillStyle = "#ffffff";
+        octx.fillRect(0, 0, artWCells, artHCells);
+        tiles.forEach((t) => {
+          API.drawTileToContext(octx, t.pixels, (t.col - 1) * S, (t.row - 1) * S, 1, "#ffffff");
+        });
+
         c.fillStyle = "#ffffff";
         c.fillRect(ox, artOy, drawW, drawH);
-
-        tiles.forEach((t) => {
-          const tx = ox + (t.col - 1) * S * pxSize;
-          const ty = artOy + (t.row - 1) * S * pxSize;
-          API.drawTileToContext(c, t.pixels, tx, ty, pxSize, "#ffffff");
-        });
+        c.imageSmoothingEnabled = false;
+        c.drawImage(off, 0, 0, artWCells, artHCells, ox, artOy, drawW, drawH);
 
         if (opts.grid) {
           c.strokeStyle = opts.dark ? "rgba(15, 23, 42, 0.22)" : "rgba(15, 23, 42, 0.14)";
           c.lineWidth = Math.max(1, Math.round(W / 2400));
           for (let col = 1; col < CFG.COLS; col++) {
-            const x = ox + col * S * pxSize;
+            const x = ox + col * tilePx;
             c.beginPath(); c.moveTo(x, artOy); c.lineTo(x, artOy + drawH); c.stroke();
           }
           for (let row = 1; row < CFG.ROWS; row++) {
-            const y = artOy + row * S * pxSize;
+            const y = artOy + row * tilePx;
             c.beginPath(); c.moveTo(ox, y); c.lineTo(ox + drawW, y); c.stroke();
           }
         }
@@ -1394,18 +1401,17 @@
         c.textAlign = "center";
         c.textBaseline = "middle";
         c.fillStyle = subColor;
-        const midLabelSize = Math.round(H * 0.0135);
+        const midLabelSize = Math.round(H * 0.0115);
         c.font = `700 ${midLabelSize}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
-        c.fillText("Alkotók névsora (a fenti csempék elrendezése szerint)", W / 2, artOy + drawH + midGap * 0.56);
+        c.fillText("Alkotók névsora (a fenti csempék elrendezése szerint)", W / 2, artOy + drawH + midGap * 0.54);
 
         // 4. ALSÓ RÉSZ: Azonos méretű fekvő 14×9 alkotói névrács
-        const tileW = drawW / CFG.COLS;
-        const tileH = drawH / CFG.ROWS;
+        const tileW = tilePx;
+        const tileH = tilePx;
 
         c.fillStyle = nameCellBg;
         c.fillRect(ox, namesOy, drawW, drawH);
 
-        // Rácsvonalak
         c.strokeStyle = nameCellBorder;
         c.lineWidth = Math.max(1, Math.round(W / 2000));
         for (let col = 0; col <= CFG.COLS; col++) {
@@ -1417,7 +1423,6 @@
           c.beginPath(); c.moveTo(ox, y); c.lineTo(ox + drawW, y); c.stroke();
         }
 
-        // Nevek és apró csempeszámok minden cellába
         const numFontSize = Math.max(6, Math.round(tileH * 0.13));
         const baseNameFont = Math.max(7, Math.round(tileH * 0.19));
 
@@ -1425,14 +1430,12 @@
           const cx = ox + (t.col - 1) * tileW;
           const cy = namesOy + (t.row - 1) * tileH;
 
-          // Apró csempeszám a bal felső sarokban
           c.textAlign = "left";
           c.textBaseline = "top";
           c.fillStyle = numColor;
           c.font = `700 ${numFontSize}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
           c.fillText(String(t.n), cx + tileW * 0.07, cy + tileH * 0.06);
 
-          // Diák neve középre igazítva, automatikus tördeléssel és méretillesztéssel
           const author = (t.note || "").trim();
           if (author) {
             const lines = wrapNameLines(author, 11);
@@ -1468,25 +1471,26 @@
       }
 
       function buildA2Svg(opts) {
-        // Pontos A2 ÁLLÓ méret milliméterben: 420mm × 594mm
+        // Pontos A2 ÁLLÓ méret milliméterben: 420mm × 594mm (maximális kitöltés, ~5mm nyomdai margó)
         const W = 420;
         const H = 594;
         const artWCells = CFG.COLS * S; // 420
         const artHCells = CFG.ROWS * S; // 270
 
-        const marginX = 14;
+        const marginX = 5;
         const hasHeader = Boolean(opts.title || opts.subtitle);
-        const topSpace = hasHeader ? 40 : 18;
-        const midGap = 24;
-        const bottomMargin = 20;
+        const topSpace = hasHeader ? 32 : 10;
+        const midGap = 15;
+        const bottomMargin = 10;
 
-        const availW = W - marginX * 2; // 392 mm
-        const availHPerBlock = (H - topSpace - midGap - bottomMargin) / 2; // 255 mm
-        const pxMM = Math.min(availW / artWCells, availHPerBlock / artHCells); // ~0.933 mm / pixel
-        const drawW = artWCells * pxMM; // 392 mm
-        const drawH = artHCells * pxMM; // 252 mm
+        const availW = W - marginX * 2; // 410 mm
+        const availHPerBlock = (H - topSpace - midGap - bottomMargin) / 2; // 268.5 mm
+        const pxMM = Math.min(availW / artWCells, availHPerBlock / artHCells); // ~0.976 mm / pixel
+        const drawW = artWCells * pxMM; // 410 mm (97.6% szélesség)
+        const drawH = artHCells * pxMM; // 263.57 mm (mindkét blokk!)
         const ox = (W - drawW) / 2;
-        const artOy = topSpace + (availHPerBlock - drawH) / 2;
+        const totalStackH = drawH * 2 + midGap;
+        const artOy = topSpace + Math.max(0, (H - topSpace - bottomMargin - totalStackH) / 2);
         const namesOy = artOy + drawH + midGap;
 
         const bg = opts.dark ? "#0f172a" : "#ffffff";
@@ -1505,16 +1509,16 @@
         parts.push(`<svg xmlns="http://www.w3.org/2000/svg" width="420mm" height="594mm" viewBox="0 0 ${W} ${H}">`);
         parts.push(`<rect width="${W}" height="${H}" fill="${bg}" />`);
 
-        // 1. Fejléc
+        // 1. Kompakt fejléc
         if (hasHeader) {
           const midY = artOy / 2;
           if (opts.title) {
-            const y = opts.subtitle ? midY - 2.5 : midY + 3.5;
-            parts.push(`<text x="${W / 2}" y="${fmt(y)}" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="800" fill="${titleColor}">${esc(opts.title)}</text>`);
+            const y = opts.subtitle ? midY - 2.0 : midY + 3.2;
+            parts.push(`<text x="${W / 2}" y="${fmt(y)}" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Arial, sans-serif" font-size="12.2" font-weight="800" fill="${titleColor}">${esc(opts.title)}</text>`);
           }
           if (opts.subtitle) {
-            const y = opts.title ? midY + 7.5 : midY + 2;
-            parts.push(`<text x="${W / 2}" y="${fmt(y)}" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Arial, sans-serif" font-size="6.2" font-weight="600" fill="${subColor}">${esc(opts.subtitle)}</text>`);
+            const y = opts.title ? midY + 6.5 : midY + 1.8;
+            parts.push(`<text x="${W / 2}" y="${fmt(y)}" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Arial, sans-serif" font-size="5.8" font-weight="600" fill="${subColor}">${esc(opts.subtitle)}</text>`);
           }
         }
 
@@ -1561,11 +1565,11 @@
         parts.push(`<rect x="${fmt(ox)}" y="${fmt(artOy)}" width="${fmt(drawW)}" height="${fmt(drawH)}" fill="none" stroke="${frameColor}" stroke-width="0.55" />`);
 
         // 3. Középső elválasztó cím
-        parts.push(`<text x="${W / 2}" y="${fmt(artOy + drawH + midGap * 0.62)}" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Arial, sans-serif" font-size="7.2" font-weight="700" fill="${subColor}">Alkotók névsora (a fenti csempék elrendezése szerint)</text>`);
+        parts.push(`<text x="${W / 2}" y="${fmt(artOy + drawH + midGap * 0.66)}" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Arial, sans-serif" font-size="6.4" font-weight="700" fill="${subColor}">Alkotók névsora (a fenti csempék elrendezése szerint)</text>`);
 
         // 4. Alsó fekvő 14×9 alkotói névrács
-        const tileW = drawW / CFG.COLS; // 28 mm
-        const tileH = drawH / CFG.ROWS; // 28 mm
+        const tileW = drawW / CFG.COLS; // ~29.29 mm
+        const tileH = drawH / CFG.ROWS; // ~29.29 mm
 
         parts.push(`<rect x="${fmt(ox)}" y="${fmt(namesOy)}" width="${fmt(drawW)}" height="${fmt(drawH)}" fill="${nameCellBg}" />`);
         parts.push(`<g stroke="${nameCellBorder}" stroke-width="0.3">`);
@@ -1584,15 +1588,14 @@
           const cx = ox + (t.col - 1) * tileW;
           const cy = namesOy + (t.row - 1) * tileH;
 
-          // Csempeszám a bal felső sarokban
-          parts.push(`<text x="${fmt(cx + 1.8)}" y="${fmt(cy + 4.2)}" font-size="3.0" font-weight="700" fill="${numColor}">${t.n}</text>`);
+          parts.push(`<text x="${fmt(cx + 1.8)}" y="${fmt(cy + 4.3)}" font-size="3.1" font-weight="700" fill="${numColor}">${t.n}</text>`);
 
           const author = (t.note || "").trim();
           if (author) {
             const lines = wrapNameLines(author, 11);
             const maxChars = Math.max(...lines.map((l) => l.length), 1);
-            let fontSize = lines.length >= 3 ? 3.8 : 4.5;
-            if (maxChars > 9) fontSize = Math.min(fontSize, 36 / maxChars);
+            let fontSize = lines.length >= 3 ? 4.0 : 4.8;
+            if (maxChars > 9) fontSize = Math.min(fontSize, 38 / maxChars);
             const lineH = fontSize * 1.25;
             const totalH = lineH * lines.length;
             const firstY = cy + tileH * 0.56 - totalH / 2 + fontSize * 0.82;
