@@ -81,6 +81,7 @@
       border: 2px solid var(--border);
       border-radius: 12px;
       outline: none;
+      -webkit-text-security: disc;
     }
     .pin-input:focus { border-color: var(--accent); }
     .pin-error {
@@ -644,12 +645,13 @@
     <div class="pin-card">
       <h1>Tanári felület</h1>
       <p>Add meg a tanári PIN-kódot a csempék kiosztásához, a kódok megtekintéséhez, moderáláshoz és az A2 poszter exportálásához.</p>
-      <form id="pinForm" autocomplete="off">
-        <input id="pinInput" class="pin-input" type="password" placeholder="Tanári PIN" autofocus required />
-        <button id="pinSubmitBtn" class="btn btn-primary" style="width:100%; justify-content:center; padding:13px; margin-top:14px; font-size:15px;" type="submit">
+      <!-- Nincs <form> vagy type="password" Chrome-ban, így a Google jelszómentő nem ajánlja fel a tanári PIN mentését -->
+      <div>
+        <input id="pinInput" class="pin-input" type="text" placeholder="Tanári PIN" autocomplete="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-form-type="other" autofocus />
+        <button id="pinSubmitBtn" class="btn btn-primary" style="width:100%; justify-content:center; padding:13px; margin-top:14px; font-size:15px;" type="button">
           Tanári felület megnyitása →
         </button>
-      </form>
+      </div>
       <div id="pinError" class="pin-error"></div>
     </div>
   </main>
@@ -834,11 +836,16 @@
 
       const demoBanner = document.getElementById("demoBanner");
       const pinScreen = document.getElementById("pinScreen");
-      const pinForm = document.getElementById("pinForm");
       const pinInput = document.getElementById("pinInput");
       const pinSubmitBtn = document.getElementById("pinSubmitBtn");
       const pinError = document.getElementById("pinError");
       const dashboard = document.getElementById("dashboard");
+
+      pinInput.name = "tpin_" + Math.random().toString(36).slice(2, 9);
+      if (typeof CSS === "undefined" || !CSS.supports("-webkit-text-security", "disc")) {
+        pinInput.type = "password";
+        pinInput.autocomplete = "new-password";
+      }
 
       const tileGrid = document.getElementById("tileGrid");
       const hideCodesToggle = document.getElementById("hideCodesToggle");
@@ -1504,6 +1511,7 @@
           }
           teacherPin = pin;
           tiles = res.tiles;
+          pinInput.value = "";
           sessionStorage.setItem("pixel_mural_teacher_pin", pin);
           pinScreen.style.display = "none";
           dashboard.style.display = "flex";
@@ -1526,9 +1534,14 @@
         }
       }
 
-      pinForm.addEventListener("submit", (e) => {
-        e.preventDefault();
-        unlockWithPin(pinInput.value.trim());
+      pinSubmitBtn.addEventListener("click", () => {
+        if (pinInput.value.trim()) unlockWithPin(pinInput.value.trim());
+      });
+      pinInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          if (pinInput.value.trim()) unlockWithPin(pinInput.value.trim());
+        }
       });
 
       const savedPin = sessionStorage.getItem("pixel_mural_teacher_pin");

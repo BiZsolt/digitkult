@@ -115,6 +115,34 @@
       box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.2);
     }
 
+    /* 5 különálló karaktermező: a Chrome automatikus kitöltése és jelszómentője soha nem menti el vagy ajánlja fel más diákok kódját */
+    .otp-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+    .otp-box {
+      width: 100%;
+      height: 64px;
+      font-size: 30px;
+      font-weight: 900;
+      text-align: center;
+      text-transform: uppercase;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: #0f172a;
+      color: var(--text);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      outline: none;
+      caret-color: var(--accent);
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .otp-box:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.2);
+    }
+
     .btn-primary {
       width: 100%;
       margin-top: 16px;
@@ -583,19 +611,25 @@
       <h1 id="projectTitleHeading">Közösségi Pixel Art Mozaik</h1>
       <p id="loginSubtitle">Add meg a tanártól kapott csempekódot, hogy megnyisd a saját 16×16-os négyzetetedet a közös képen.</p>
 
-      <form id="loginForm" autocomplete="off">
+      <!-- Nincs <form> elem, hogy a Chrome jelszómentője / űrlapkitöltője ne tárolja és ne szinkronizálja más gépekre a kódokat -->
+      <div id="loginBox">
+        <div id="otpWrap" class="otp-row" style="display:none;" aria-label="5 karakteres csempekód"></div>
         <input
           id="codeInput"
           class="code-input"
           type="text"
           maxlength="10"
           placeholder="pl. Z37K8"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="characters"
           spellcheck="false"
+          data-lpignore="true"
+          data-form-type="other"
           autofocus
-          required
         />
-        <button id="loginBtn" class="btn-primary" type="submit">Csempe megnyitása →</button>
-      </form>
+        <button id="loginBtn" class="btn-primary" type="button">Csempe megnyitása →</button>
+      </div>
 
       <div id="loginError" class="login-error"></div>
       <div id="loginHint" class="login-hint">
@@ -757,7 +791,7 @@
       const demoBanner = document.getElementById("demoBanner");
       const loginScreen = document.getElementById("loginScreen");
       const editorScreen = document.getElementById("editorScreen");
-      const loginForm = document.getElementById("loginForm");
+      const otpWrap = document.getElementById("otpWrap");
       const codeInput = document.getElementById("codeInput");
       const loginBtn = document.getElementById("loginBtn");
       const loginError = document.getElementById("loginError");
@@ -799,6 +833,95 @@
       const muralStats = document.getElementById("muralStats");
       const closeMuralBtn = document.getElementById("closeMuralBtn");
       const refreshMuralBtn = document.getElementById("refreshMuralBtn");
+
+      // Éles módban 5 különálló mező (megakadályozza a Chrome autofill/jelszószinkronizálást közös Google fiók esetén)
+      const useOtpBoxes = !API.isDemoMode;
+      const otpBoxes = [];
+      const randPrefix = "px_" + Math.random().toString(36).slice(2, 8) + "_";
+
+      if (useOtpBoxes) {
+        codeInput.style.display = "none";
+        otpWrap.style.display = "grid";
+        for (let i = 0; i < 5; i++) {
+          const inp = document.createElement("input");
+          inp.type = "text";
+          inp.className = "otp-box";
+          inp.maxLength = 5;
+          inp.name = randPrefix + i;
+          inp.autocomplete = "off";
+          inp.autocapitalize = "characters";
+          inp.spellcheck = false;
+          inp.setAttribute("data-lpignore", "true");
+          inp.setAttribute("data-form-type", "other");
+          inp.setAttribute("aria-label", `${i + 1}. karakter`);
+          if (i === 0) inp.autofocus = true;
+
+          inp.addEventListener("input", () => {
+            const chars = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+            if (!chars) {
+              inp.value = "";
+              return;
+            }
+            for (let k = 0; k < chars.length && (i + k) < 5; k++) {
+              otpBoxes[i + k].value = chars[k];
+            }
+            const nextIdx = Math.min(i + chars.length, 4);
+            otpBoxes[nextIdx].focus();
+          });
+
+          inp.addEventListener("keydown", (e) => {
+            if (e.key === "Backspace" && !inp.value && i > 0) {
+              otpBoxes[i - 1].focus();
+              otpBoxes[i - 1].value = "";
+            } else if (e.key === "ArrowLeft" && i > 0) {
+              otpBoxes[i - 1].focus();
+            } else if (e.key === "ArrowRight" && i < 4) {
+              otpBoxes[i + 1].focus();
+            } else if (e.key === "Enter") {
+              e.preventDefault();
+              openTileWithCode(getEnteredCode());
+            }
+          });
+
+          inp.addEventListener("paste", (e) => {
+            e.preventDefault();
+            const pasted = ((e.clipboardData || window.clipboardData).getData("text") || "")
+              .toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
+            for (let j = 0; j < 5; j++) {
+              otpBoxes[j].value = pasted[j] || "";
+            }
+            const nextIdx = Math.min(pasted.length, 4);
+            otpBoxes[nextIdx].focus();
+          });
+
+          otpWrap.appendChild(inp);
+          otpBoxes.push(inp);
+        }
+      } else {
+        codeInput.name = randPrefix + "demo";
+        codeInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            openTileWithCode(getEnteredCode());
+          }
+        });
+      }
+
+      function getEnteredCode() {
+        return useOtpBoxes
+          ? otpBoxes.map((b) => b.value).join("")
+          : codeInput.value;
+      }
+
+      function clearCodeInputs() {
+        codeInput.value = "";
+        otpBoxes.forEach((b) => (b.value = ""));
+      }
+
+      function focusCodeInputs() {
+        if (useOtpBoxes && otpBoxes[0]) otpBoxes[0].focus();
+        else codeInput.focus();
+      }
 
       document.getElementById("projectTitleHeading").textContent = CFG.PROJECT_TITLE;
       if (API.isDemoMode) {
@@ -1449,6 +1572,7 @@
           }
 
           sessionStorage.setItem("pixel_mural_student_code", cleaned);
+          clearCodeInputs();
           loginScreen.style.display = "none";
           editorScreen.style.display = "flex";
           updateHistoryButtons();
@@ -1463,9 +1587,8 @@
         }
       }
 
-      loginForm.addEventListener("submit", (e) => {
-        e.preventDefault();
-        openTileWithCode(codeInput.value);
+      loginBtn.addEventListener("click", () => {
+        openTileWithCode(getEnteredCode());
       });
 
       logoutBtn.addEventListener("click", async () => {
@@ -1478,10 +1601,10 @@
         sessionStorage.removeItem("pixel_mural_student_code");
         currentCode = "";
         currentTile = null;
-        codeInput.value = "";
+        clearCodeInputs();
         editorScreen.style.display = "none";
         loginScreen.style.display = "flex";
-        codeInput.focus();
+        focusCodeInputs();
       });
 
       // ---- Teljes mozaik ablak ----
