@@ -15,13 +15,13 @@ window.PIXEL_MURAL_CONFIG = {
 
   // A közösségi kép és a nyomtatható A2 poszter címe
   PROJECT_TITLE: "Közösségi Pixel Art Mozaik",
-  PROJECT_SUBTITLE: "126 alkotó • 14 × 9 csempe",
+  PROJECT_SUBTITLE: "126 alkotó • 14 × 9 csempe • 30 × 30 pixel",
 
-  // Rácsméret (14 × 9 = 126 csempe — ideális 16:9 okostáblához és A2 fekvő nyomtatáshoz)
+  // Rácsméret (14 × 9 = 126 csempe — 30 × 30 pixel / csempe = 420 × 270 px)
   COLS: 14,
   ROWS: 9,
   TOTAL_TILES: 126,
-  TILE_SIZE: 16, // 16 × 16 pixel / csempe (teljes kép: 224 × 144 px)
+  TILE_SIZE: 30, // 30 × 30 pixel / csempe (teljes kép: 420 × 270 px)
 
   // Automatikus frissítési időközök (milliszekundumban)
   DISPLAY_POLL_MS: 5000,
@@ -83,11 +83,12 @@ window.PIXEL_MURAL_CONFIG = {
   });
 
   const urlParams = new URLSearchParams(window.location.search);
+  const forceDemo = urlParams.get("demo") === "1";
   const apiOverride = urlParams.get("api");
-  const effectiveApiUrl = (apiOverride || CFG.API_URL || "").trim();
+  const effectiveApiUrl = forceDemo ? "" : (apiOverride || CFG.API_URL || "").trim();
   const isDemoMode = !effectiveApiUrl;
 
-  const DEMO_STORAGE_KEY = "community_pixel_mural_demo_v1";
+  const DEMO_STORAGE_KEY = "community_pixel_mural_demo_v2_30px";
   const DEMO_TEACHER_PIN = "1234";
 
   function sanitizePixels(str) {
@@ -241,9 +242,39 @@ window.PIXEL_MURAL_CONFIG = {
           col: tile.col,
           status: tile.status,
           pixels: sanitizePixels(tile.pixels),
+          author: tile.note || "",
           updatedAt: tile.updatedAt
         },
         neighborTiles: extractNeighborTiles(byNum, tile.n)
+      };
+    }
+
+    if (action === "setAuthor") {
+      const norm = String(payload.code || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const author = String(payload.author || "").trim().slice(0, 60);
+      const tile = state.tiles.find((t) => t.code === norm);
+      if (!tile) return { ok: false, error: "Érvénytelen hozzáférési kód." };
+      if (!author || author.length < 2) {
+        return { ok: false, error: "Kérlek, add meg a nevedet (legalább 2 karakter)!" };
+      }
+      if (tile.status === "locked") {
+        return { ok: false, error: "Ezt a csempét a tanár zárolta." };
+      }
+      tile.note = author;
+      if (tile.status === "free") tile.status = "assigned";
+      tile.updatedAt = new Date().toISOString();
+      saveDemoState(state);
+      return {
+        ok: true,
+        demo: true,
+        tile: {
+          n: tile.n,
+          row: tile.row,
+          col: tile.col,
+          status: tile.status,
+          author: tile.note,
+          updatedAt: tile.updatedAt
+        }
       };
     }
 
@@ -253,6 +284,9 @@ window.PIXEL_MURAL_CONFIG = {
       if (!tile) return { ok: false, error: "Érvénytelen hozzáférési kód." };
       if (tile.status === "locked") {
         return { ok: false, error: "Ezt a csempét a tanár zárolta, már nem szerkeszthető." };
+      }
+      if (typeof payload.author === "string" && payload.author.trim().length >= 2) {
+        tile.note = payload.author.trim().slice(0, 60);
       }
       const px = sanitizePixels(payload.pixels);
       tile.pixels = px;
@@ -268,6 +302,7 @@ window.PIXEL_MURAL_CONFIG = {
           col: tile.col,
           status: tile.status,
           pixels: tile.pixels,
+          author: tile.note || "",
           updatedAt: tile.updatedAt
         },
         neighborTiles: extractNeighborTiles(byNum, tile.n)
@@ -402,7 +437,8 @@ window.PIXEL_MURAL_CONFIG = {
     getBoard: () => apiGet("getBoard"),
     getNeighbors: (tileNumber) => apiGet("getNeighbors", { tile: String(tileNumber) }),
     verifyCode: (code) => apiPost("verifyCode", { code }),
-    saveTile: (code, pixels) => apiPost("saveTile", { code, pixels }),
+    setAuthor: (code, author) => apiPost("setAuthor", { code, author }),
+    saveTile: (code, pixels, author) => apiPost("saveTile", { code, pixels, author }),
     teacherGetBoard: (pin) => apiPost("teacherGetBoard", { pin }),
     teacherUpdateTile: (pin, tileNumber, updates) =>
       apiPost("teacherUpdateTile", Object.assign({ pin, tileNumber }, updates)),

@@ -440,13 +440,54 @@
     }
 
     #neighborhoodCanvas {
-      width: 192px;
-      height: 192px;
+      width: 180px;
+      height: 180px;
       image-rendering: pixelated;
       border-radius: 6px;
       border: 1px solid #475569;
       background: #0f172a;
       display: block;
+    }
+
+    .field-label {
+      display: block;
+      text-align: left;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 0 0 6px 2px;
+    }
+    .name-input {
+      width: 100%;
+      padding: 13px 16px;
+      font-size: 18px;
+      font-weight: 700;
+      text-align: center;
+      background: #0f172a;
+      color: var(--text);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      outline: none;
+      margin-bottom: 16px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .name-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.2);
+    }
+    .author-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #e0f2fe;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
     }
 
     .neighborhood-caption {
@@ -609,10 +650,26 @@
         <span style="background:#ffaed8"></span>
       </div>
       <h1 id="projectTitleHeading">Közösségi Pixel Art Mozaik</h1>
-      <p id="loginSubtitle">Add meg a tanártól kapott csempekódot, hogy megnyisd a saját 16×16-os négyzetetedet a közös képen.</p>
+      <p id="loginSubtitle">Először add meg a neved, majd a tanártól kapott csempekódot, hogy megnyisd a saját 30×30-as négyzetedet!</p>
 
-      <!-- Nincs <form> elem, hogy a Chrome jelszómentője / űrlapkitöltője ne tárolja és ne szinkronizálja más gépekre a kódokat -->
+      <!-- Nincs <form> elem, hogy a Chrome jelszómentője / űrlapkitöltője ne tárolja és ne szinkronizálja más gépekre a neveket és kódokat -->
       <div id="loginBox">
+        <label for="studentNameInput" class="field-label">1. Neved (kötelező a rajzoláshoz)</label>
+        <input
+          id="studentNameInput"
+          class="name-input"
+          type="text"
+          maxlength="60"
+          placeholder="pl. Kiss Bence"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+          data-lpignore="true"
+          data-form-type="other"
+          autofocus
+        />
+
+        <label class="field-label">2. Csempekód a tanártól</label>
         <div id="otpWrap" class="otp-row" style="display:none;" aria-label="5 karakteres csempekód"></div>
         <input
           id="codeInput"
@@ -626,7 +683,6 @@
           spellcheck="false"
           data-lpignore="true"
           data-form-type="other"
-          autofocus
         />
         <button id="loginBtn" class="btn-primary" type="button">Csempe megnyitása →</button>
       </div>
@@ -646,6 +702,7 @@
           <span id="tileLabel">Csempe #—</span>
           <span id="tilePos" class="pos">(—. sor, —. oszlop)</span>
         </div>
+        <span id="authorBadge" class="author-badge">👤 —</span>
         <span id="statusPill" class="status-pill">Kész</span>
       </div>
 
@@ -716,13 +773,13 @@
         </div>
       </aside>
 
-      <!-- KÖZÉP: 16×16 RAJZOLÓ VÁSZON -->
+      <!-- KÖZÉP: 30×30 RAJZOLÓ VÁSZON -->
       <div class="canvas-stage">
         <div class="canvas-frame">
-          <canvas id="pixelCanvas" width="540" height="540"></canvas>
+          <canvas id="pixelCanvas" width="640" height="640"></canvas>
         </div>
         <div class="canvas-footer">
-          <span id="coordReadout">Vidd az egeret a vászonra a rajzoláshoz (16 × 16 pixel)</span>
+          <span id="coordReadout">Vidd az egeret a vászonra a rajzoláshoz (30 × 30 pixel)</span>
           <span id="neighborNote">Külső keret = szomszédok széle</span>
         </div>
       </div>
@@ -738,7 +795,7 @@
         </h2>
 
         <div class="neighborhood-box">
-          <canvas id="neighborhoodCanvas" width="192" height="192"></canvas>
+          <canvas id="neighborhoodCanvas" width="180" height="180"></canvas>
           <div class="neighborhood-caption">
             Középen a te csempéd látható élőben, körülötte a <strong>8 szomszédos csempe</strong>. Automatikusan frissül!
           </div>
@@ -786,11 +843,12 @@
     (function () {
       const CFG = window.PIXEL_MURAL_CONFIG;
       const API = window.PIXEL_MURAL_API;
-      const S = CFG.TILE_SIZE; // 16
+      const S = CFG.TILE_SIZE; // 30
 
       const demoBanner = document.getElementById("demoBanner");
       const loginScreen = document.getElementById("loginScreen");
       const editorScreen = document.getElementById("editorScreen");
+      const studentNameInput = document.getElementById("studentNameInput");
       const otpWrap = document.getElementById("otpWrap");
       const codeInput = document.getElementById("codeInput");
       const loginBtn = document.getElementById("loginBtn");
@@ -799,6 +857,7 @@
 
       const tileLabel = document.getElementById("tileLabel");
       const tilePos = document.getElementById("tilePos");
+      const authorBadge = document.getElementById("authorBadge");
       const statusPill = document.getElementById("statusPill");
       const lockedBanner = document.getElementById("lockedBanner");
       const saveBtn = document.getElementById("saveBtn");
@@ -838,6 +897,15 @@
       const useOtpBoxes = !API.isDemoMode;
       const otpBoxes = [];
       const randPrefix = "px_" + Math.random().toString(36).slice(2, 8) + "_";
+      studentNameInput.name = randPrefix + "author";
+
+      studentNameInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          if (useOtpBoxes && otpBoxes[0]) otpBoxes[0].focus();
+          else codeInput.focus();
+        }
+      });
 
       if (useOtpBoxes) {
         codeInput.style.display = "none";
@@ -854,7 +922,6 @@
           inp.setAttribute("data-lpignore", "true");
           inp.setAttribute("data-form-type", "other");
           inp.setAttribute("aria-label", `${i + 1}. karakter`);
-          if (i === 0) inp.autofocus = true;
 
           inp.addEventListener("input", () => {
             const chars = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -914,24 +981,25 @@
       }
 
       function clearCodeInputs() {
+        studentNameInput.value = "";
         codeInput.value = "";
         otpBoxes.forEach((b) => (b.value = ""));
       }
 
       function focusCodeInputs() {
-        if (useOtpBoxes && otpBoxes[0]) otpBoxes[0].focus();
-        else codeInput.focus();
+        studentNameInput.focus();
       }
 
       document.getElementById("projectTitleHeading").textContent = CFG.PROJECT_TITLE;
       if (API.isDemoMode) {
         demoBanner.style.display = "block";
         codeInput.placeholder = "pl. DEMO47";
-        loginHint.textContent = "Demó mód aktív: próbáld a DEMO1 – DEMO126 kódokat!";
+        loginHint.textContent = "Demó mód aktív: add meg a neved, majd próbáld a DEMO1 – DEMO126 kódokat!";
       }
 
       // Szerkesztő állapota
       let currentCode = "";
+      let currentAuthor = "";
       let currentTile = null;
       let neighborTiles = { tl: null, t: null, tr: null, l: null, r: null, bl: null, b: null, br: null };
       let pixels = new Array(S * S).fill(".");
@@ -1152,7 +1220,7 @@
           // Finom középvonal a szimmetriához
           ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
           ctx.lineWidth = 1.5;
-          const mid = Math.round((8 + offset) * cellSize) + 0.5;
+          const mid = Math.round((S / 2 + offset) * cellSize) + 0.5;
           ctx.beginPath();
           ctx.moveTo(mid, offset * cellSize);
           ctx.lineTo(mid, (offset + S) * cellSize);
@@ -1207,9 +1275,14 @@
 
       // ---- Kicsinyített 3×3 szomszédsági nézet (saját + 8 szomszédos csempe) ----
       function renderNeighborhood() {
-        const scale = 4; // 3 × 16 × 4 = 192 px
-        const tilePx = S * scale; // 64 px / csempe
-        nbCtx.clearRect(0, 0, neighborhoodCanvas.width, neighborhoodCanvas.height);
+        const scale = 2; // 3 × 30 × 2 = 180 px
+        const tilePx = S * scale; // 60 px / csempe
+        const totalPx = tilePx * 3;
+        if (neighborhoodCanvas.width !== totalPx || neighborhoodCanvas.height !== totalPx) {
+          neighborhoodCanvas.width = totalPx;
+          neighborhoodCanvas.height = totalPx;
+        }
+        nbCtx.clearRect(0, 0, totalPx, totalPx);
 
         const nb = neighborTiles || {};
         const layout = [
@@ -1258,8 +1331,8 @@
         for (let i = 1; i < 3; i++) {
           const p = i * tilePx + 0.5;
           nbCtx.beginPath();
-          nbCtx.moveTo(p, 0); nbCtx.lineTo(p, 192);
-          nbCtx.moveTo(0, p); nbCtx.lineTo(192, p);
+          nbCtx.moveTo(p, 0); nbCtx.lineTo(p, totalPx);
+          nbCtx.moveTo(0, p); nbCtx.lineTo(totalPx, p);
           nbCtx.stroke();
         }
 
@@ -1331,7 +1404,7 @@
       canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
       canvas.addEventListener("pointerdown", (e) => {
-        if (isLocked) return;
+        if (isLocked || !currentAuthor) return;
         const cell = getCellFromPointer(e);
         if (!cell) return;
 
@@ -1368,7 +1441,7 @@
         if (cell) {
           coordReadout.textContent = `Pixel: (${cell.x + 1}, ${cell.y + 1})`;
         } else {
-          coordReadout.textContent = "Rajzolj a kék kereten belülre (16 × 16 pixel)";
+          coordReadout.textContent = `Rajzolj a kék kereten belülre (${S} × ${S} pixel)`;
         }
 
         if (isDrawing && cell && !isLocked) {
@@ -1496,7 +1569,7 @@
         setStatus(isAuto ? "Automatikus mentés…" : "Mentés…", "saving");
 
         try {
-          const res = await API.saveTile(currentCode, pixels.join(""));
+          const res = await API.saveTile(currentCode, pixels.join(""), currentAuthor);
           if (!res.ok) {
             if (res.error && res.error.toLowerCase().includes("zárolt")) {
               applyLockedState(true);
@@ -1540,11 +1613,25 @@
         }, CFG.NEIGHBOR_POLL_MS || 12000);
       }
 
-      async function openTileWithCode(rawCode) {
+      async function openTileWithCode(rawCode, rawAuthor) {
+        const author = String(rawAuthor !== undefined ? rawAuthor : studentNameInput.value || "").trim().slice(0, 60);
         const cleaned = String(rawCode || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-        if (!cleaned) return;
 
         loginError.style.display = "none";
+        if (author.length < 2) {
+          loginError.textContent = "Először add meg a neved (legalább 2 karakter) — csak név megadása után tudsz rajzolni!";
+          loginError.style.display = "block";
+          studentNameInput.focus();
+          return;
+        }
+        if (!cleaned) {
+          loginError.textContent = "Add meg a tanártól kapott csempekódot is!";
+          loginError.style.display = "block";
+          if (useOtpBoxes && otpBoxes[0]) otpBoxes[0].focus();
+          else codeInput.focus();
+          return;
+        }
+
         loginBtn.disabled = true;
         loginBtn.textContent = "Kód ellenőrzése…";
 
@@ -1556,7 +1643,19 @@
             return;
           }
 
+          // Diák nevének mentése a csempéhez (megjelenik a tanári felületen és az A2 poszteren is)
+          let finalAuthor = author;
+          if (res.tile.status !== "locked") {
+            const authRes = await API.setAuthor(cleaned, author);
+            if (authRes && authRes.ok && authRes.tile && authRes.tile.author) {
+              finalAuthor = authRes.tile.author;
+            }
+          } else if (res.tile.author) {
+            finalAuthor = res.tile.author;
+          }
+
           currentCode = cleaned;
+          currentAuthor = finalAuthor;
           currentTile = res.tile;
           neighborTiles = res.neighborTiles || { tl: null, t: null, tr: null, l: null, r: null, bl: null, b: null, br: null };
           pixels = API.sanitizePixels(res.tile.pixels).split("");
@@ -1566,12 +1665,14 @@
 
           tileLabel.textContent = `Csempe #${res.tile.n}`;
           tilePos.textContent = `(${res.tile.row}. sor, ${res.tile.col}. oszlop)`;
+          authorBadge.textContent = `👤 ${currentAuthor}`;
           applyLockedState(res.tile.status === "locked");
           if (!isLocked) {
             setStatus(res.tile.status === "saved" ? "Mentett csempe betöltve ✓" : "Rajzolásra kész", "saved");
           }
 
           sessionStorage.setItem("pixel_mural_student_code", cleaned);
+          sessionStorage.setItem("pixel_mural_student_author", currentAuthor);
           clearCodeInputs();
           loginScreen.style.display = "none";
           editorScreen.style.display = "flex";
@@ -1588,7 +1689,7 @@
       }
 
       loginBtn.addEventListener("click", () => {
-        openTileWithCode(getEnteredCode());
+        openTileWithCode(getEnteredCode(), studentNameInput.value);
       });
 
       logoutBtn.addEventListener("click", async () => {
@@ -1599,7 +1700,9 @@
         }
         if (neighborPollTimer) clearInterval(neighborPollTimer);
         sessionStorage.removeItem("pixel_mural_student_code");
+        sessionStorage.removeItem("pixel_mural_student_author");
         currentCode = "";
+        currentAuthor = "";
         currentTile = null;
         clearCodeInputs();
         editorScreen.style.display = "none";
@@ -1614,7 +1717,7 @@
           const res = await API.getBoard();
           if (!res.ok) throw new Error(res.error || "Betöltési hiba");
 
-          const scale = 4;
+          const scale = 2; // 14*30*2 = 840, 9*30*2 = 540
           muralCanvas.width = CFG.COLS * S * scale;
           muralCanvas.height = CFG.ROWS * S * scale;
           muralCtx.fillStyle = "#ffffff";
@@ -1717,9 +1820,9 @@
 
       buildPalette();
       const savedSessionCode = sessionStorage.getItem("pixel_mural_student_code");
-      if (savedSessionCode) {
-        codeInput.value = savedSessionCode;
-        openTileWithCode(savedSessionCode);
+      const savedSessionAuthor = sessionStorage.getItem("pixel_mural_student_author");
+      if (savedSessionCode && savedSessionAuthor) {
+        openTileWithCode(savedSessionCode, savedSessionAuthor);
       }
     })();
   </script>
