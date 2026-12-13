@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Közösségi Pixel Art Mozaik — Példa a kész műre</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Lato:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    /* A Reguly-Info / digitkult főoldal vizuális világával megegyező stílus */
+    :root {
+      --bg0: #0b0704;
+      --bg1: #2b1a0d;
+      --brown: #5a3a1a;
+      --brown-dk: #3a2410;
+      --gold: #f2c14e;
+      --gold-hi: #ffe9a3;
+      --gold-lo: #9b6a16;
+      --text-dim: #d9b46a;
+      --font-head: "Cinzel", Georgia, "Times New Roman", serif;
+      --font-body: "Lato", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    html { background: var(--bg0); }
+
+    body {
+      min-height: 100vh;
+      font-family: var(--font-body);
+      color: var(--gold-hi);
+      background:
+        repeating-linear-gradient(45deg, rgba(255, 200, 90, .025) 0 2px, transparent 2px 8px),
+        radial-gradient(ellipse at 50% 25%, var(--bg1) 0%, var(--bg0) 74%);
+      background-attachment: fixed;
+      overflow-x: hidden;
+    }
+
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: clamp(24px, 4.5vh, 48px) 18px 64px;
+      text-align: center;
+    }
+
+    .school {
+      margin: 0 0 10px;
+      font-family: var(--font-head);
+      font-weight: 700;
+      font-size: clamp(11px, 1.35vw, 14px);
+      letter-spacing: .14em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: var(--font-head);
+      font-weight: 900;
+      letter-spacing: .08em;
+      font-size: clamp(26px, 5vw, 52px);
+      line-height: 1.15;
+      color: var(--gold);
+      text-shadow: 0 3px 0 var(--brown), 0 0 22px rgba(242, 193, 78, .4);
+    }
+
+    .lead {
+      margin: 16px auto clamp(22px, 3.5vh, 34px);
+      max-width: 68ch;
+      color: var(--text-dim);
+      font-size: clamp(15px, 1.6vw, 17px);
+      line-height: 1.65;
+    }
+
+    /* Kártya stílus a digitkult/index.html alapján */
+    .card {
+      position: relative;
+      padding: 20px;
+      overflow: hidden;
+      background: linear-gradient(#1a0f07, #090502);
+      border: 6px double var(--gold-lo);
+      border-radius: 10px;
+      box-shadow: inset 0 0 60px rgba(0, 0, 0, .95), 0 0 26px rgba(242, 193, 78, .15);
+    }
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(rgba(255, 255, 255, .03) 0 1px, transparent 1px 4px);
+    }
+    .card.featured {
+      border-color: var(--gold);
+      box-shadow: inset 0 0 60px rgba(0, 0, 0, .95), 0 0 36px rgba(242, 193, 78, .32);
+      margin-bottom: 28px;
+    }
+
+    /* Vezérlősáv a példa poszter fölött */
+    .poster-toolbar {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      text-align: left;
+    }
+
+    .poster-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 11px;
+      font-family: var(--font-head);
+      font-weight: 900;
+      font-size: 12px;
+      letter-spacing: .06em;
+      color: #2a1704;
+      background: linear-gradient(#ffe590, #e4ac32 55%, #a8741a);
+      border: 2px solid #5a3a0e;
+      border-radius: 6px;
+    }
+    .pill-dim {
+      display: inline-block;
+      padding: 4px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-dim);
+      background: rgba(11, 7, 4, .85);
+      border: 1px solid var(--brown);
+      border-radius: 6px;
+    }
+
+    .toolbar-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 15px;
+      font-family: var(--font-head);
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: .06em;
+      color: var(--gold-hi);
+      background: linear-gradient(#24150a, #0e0803);
+      border: 2px solid var(--gold-lo);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color .15s, box-shadow .15s, filter .15s;
+    }
+    .tab-btn:hover {
+      border-color: var(--gold);
+      filter: brightness(1.12);
+    }
+    .tab-btn[aria-pressed="true"] {
+      color: #2a1704;
+      background: linear-gradient(#ffe590 0%, #e4ac32 50%, #a8741a 100%);
+      border-color: #5a3a0e;
+      box-shadow: 0 0 18px rgba(242, 193, 78, .55);
+    }
+
+    /* A2 poszter bemutató keret */
+    .poster-mat {
+      position: relative;
+      z-index: 2;
+      background: #ffffff;
+      padding: clamp(10px, 2vw, 22px);
+      border-radius: 6px;
+      border: 2px solid var(--gold-lo);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, .75);
+    }
+
+    .poster-header {
+      color: #0f172a;
+      margin-bottom: clamp(6px, 1.2vw, 12px);
+      text-align: center;
+    }
+    .poster-header .p-title {
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: clamp(13px, 1.9vw, 20px);
+      letter-spacing: .02em;
+    }
+    .poster-header .p-sub {
+      font-size: clamp(10px, 1.15vw, 12px);
+      color: #475569;
+      margin-top: 2px;
+    }
+
+    .mural-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 14 / 9;
+      overflow: hidden;
+      border: 1px solid #cbd5e1;
+      cursor: zoom-in;
+      background: #ffffff;
+    }
+
+    .mural-stage img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+
+    /* Együttműködő csoportok kiemelése (overlay) */
+    .coop-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity .25s ease;
+    }
+    .coop-overlay.visible {
+      opacity: 1;
+      background: rgba(11, 7, 4, .42);
+    }
+
+    .coop-box {
+      position: absolute;
+      border: 3px solid #ffe590;
+      box-shadow: 0 0 0 2px #2a1704, 0 0 18px rgba(242, 193, 78, .95);
+      border-radius: 4px;
+      animation: coopGlow 2s ease-in-out infinite;
+    }
+    @keyframes coopGlow {
+      50% { box-shadow: 0 0 0 2px #2a1704, 0 0 28px rgba(255, 233, 163, 1); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .coop-box { animation: none; }
+    }
+
+    .coop-label {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 5px);
+      transform: translateX(-50%);
+      white-space: nowrap;
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: rgba(11, 7, 4, .94);
+      border: 1px solid var(--gold);
+      color: var(--gold-hi);
+      font-family: var(--font-body);
+      font-size: clamp(10px, 1.05vw, 12px);
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, .65);
+    }
+    .coop-box.label-below .coop-label {
+      bottom: auto;
+      top: calc(100% + 5px);
+    }
+
+    .poster-caption {
+      position: relative;
+      z-index: 2;
+      margin: 14px 0 0;
+      color: var(--text-dim);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    /* 3 információs kártya a mozaik alatt */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 22px;
+      text-align: left;
+      margin-bottom: 30px;
+    }
+
+    .info-card {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .head {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .ico {
+      flex: none;
+      width: 52px;
+      height: 52px;
+      display: grid;
+      place-items: center;
+      font-size: 1.65rem;
+      background: var(--bg0);
+      border: 3px double var(--gold-lo);
+      border-radius: 8px;
+      box-shadow: inset 0 0 14px rgba(0, 0, 0, .9);
+    }
+
+    h2 {
+      margin: 0;
+      font-family: var(--font-head);
+      font-size: 1.15rem;
+      font-weight: 900;
+      letter-spacing: .04em;
+      color: var(--gold-hi);
+      text-shadow: 0 2px 0 var(--brown-dk);
+    }
+
+    .info-card p, .info-card ul {
+      position: relative;
+      z-index: 2;
+      margin: 0;
+      color: var(--text-dim);
+      font-size: 14.5px;
+      line-height: 1.6;
+    }
+    .info-card ul {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .info-card strong { color: var(--gold-hi); }
+
+    /* Fő arany gombok (digitkult/index.html stílusa) */
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    .btn {
+      min-height: 54px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 10px 26px;
+      font-family: var(--font-head);
+      font-size: 1rem;
+      font-weight: 900;
+      letter-spacing: .06em;
+      text-decoration: none;
+      color: #2a1704;
+      text-shadow: 0 1px 0 #ffeeb8;
+      background: linear-gradient(#ffe590 0%, #e4ac32 48%, #a8741a 100%);
+      border: 3px solid #5a3a0e;
+      border-radius: 12px;
+      box-shadow: 0 6px 0 #4a2c08, 0 0 30px rgba(242, 193, 78, .45), inset 0 3px 0 rgba(255, 255, 255, .55);
+      transition: transform .08s, box-shadow .08s, filter .2s;
+    }
+    .btn:hover { filter: brightness(1.1); }
+    .btn:active { transform: translateY(5px); box-shadow: 0 1px 0 #4a2c08; }
+
+    .btn-secondary {
+      color: var(--gold);
+      text-shadow: none;
+      background: linear-gradient(var(--brown), var(--brown-dk));
+      border-color: var(--gold-lo);
+      box-shadow: 0 6px 0 #1a0f07, inset 0 2px 0 rgba(255, 233, 163, .18);
+    }
+    .btn-secondary:hover { filter: brightness(1.18); border-color: var(--gold); }
+    .btn-secondary:active { transform: translateY(5px); box-shadow: 0 1px 0 #1a0f07; }
+
+    .footer-note {
+      margin-top: 34px;
+      font-size: 13px;
+      color: var(--text-dim);
+      opacity: .78;
+    }
+
+    /* Teljes képernyős nagyítás (lightbox) */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 4, 2, .92);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox-inner {
+      position: relative;
+      max-width: 96vw;
+      max-height: 86vh;
+      background: #ffffff;
+      padding: 10px;
+      border: 4px double var(--gold);
+      border-radius: 8px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, .85);
+    }
+    .lightbox-inner img {
+      display: block;
+      max-width: calc(96vw - 28px);
+      max-height: calc(86vh - 28px);
+      width: auto;
+      height: auto;
+      image-rendering: pixelated;
+    }
+    .lightbox-bar {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      color: var(--text-dim);
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="school">Reguly • Digitális kultúra • Közösségi pixel art projekt</p>
+    <h1>Így nézhet ki a közös mozaikunk!</h1>
+    <p class="lead">
+      Ez egy <strong>valósághű minta</strong> arról, hogyan áll össze <strong>126 felsős diák</strong>
+      egyedi <strong>16×16 pixeles</strong> alkotása egyetlen hatalmas, <strong>A2-es nyomtatott poszterré</strong> — pontosan ugyanazzal a 32 színű palettával, amellyel ti is dolgozni fogtok.
+    </p>
+
+    <!-- FŐ POSZTER KÁRTYA -->
+    <section class="card featured" aria-label="Példa közösségi mozaik">
+      <div class="poster-toolbar">
+        <div class="poster-meta">
+          <span class="badge">MINTA • 126 CSEMPE</span>
+          <span class="pill-dim">14 × 9 rács • 16×16 pixel / fő</span>
+          <span class="pill-dim">112 önálló + 6 kis (2–3 fős) közös kép</span>
+        </div>
+        <div class="toolbar-btns">
+          <button id="toggleCoopBtn" class="tab-btn" type="button" aria-pressed="false">
+            ✨ Közös csoportok kiemelése
+          </button>
+          <button id="zoomBtn" class="tab-btn" type="button">
+            🔍 Nagyítás
+          </button>
+        </div>
+      </div>
+
+      <div class="poster-mat">
+        <div class="poster-header">
+          <div class="p-title">Közösségi Pixel Art Mozaik — Példa A2 poszter</div>
+          <div class="p-sub">126 alkotó • 224 × 144 pixel • 32 színű paletta</div>
+        </div>
+
+        <div id="muralStage" class="mural-stage" title="Kattints a nagyításhoz!">
+          <img
+            src="mural-example.png"
+            alt="Példa 14×9-es közösségi pixel art mozaik 126 színes 16×16-os diákcsempével, néhány 2–3 csempés együttműködő jelenettel"
+            width="2240"
+            height="1440"
+          />
+
+          <!-- A 6 db 2–3 fős együttműködő csoport pontos pozíciója a 14×9 rácson -->
+          <div id="coopOverlay" class="coop-overlay" aria-hidden="true">
+            <!-- 1. Szivárványos dombvidék (2. sor, 3–5. oszlop: 3 fő) -->
+            <div class="coop-box" style="left:14.286%; top:11.111%; width:21.429%; height:11.111%;">
+              <span class="coop-label">3 fő: Szivárványos tájkép</span>
+            </div>
+            <!-- 2. Kilövő űrrakéta (3–4. sor, 11. oszlop: 2 fő) -->
+            <div class="coop-box" style="left:71.429%; top:22.222%; width:7.143%; height:22.222%;">
+              <span class="coop-label">2 fő: Űrrakéta</span>
+            </div>
+            <!-- 3. Naplementés tenger (5. sor, 2–3. oszlop: 2 fő) -->
+            <div class="coop-box" style="left:7.143%; top:44.444%; width:14.286%; height:11.111%;">
+              <span class="coop-label">2 fő: Naplemente</span>
+            </div>
+            <!-- 4. Barátságos zöld sárkány (6. sor, 8–10. oszlop: 3 fő) -->
+            <div class="coop-box" style="left:50%; top:55.556%; width:21.429%; height:11.111%;">
+              <span class="coop-label">3 fő: Pixelsárkány</span>
+            </div>
+            <!-- 5. Minecraft tájkép (8. sor, 5–6. oszlop: 2 fő) -->
+            <div class="coop-box" style="left:28.571%; top:77.778%; width:14.286%; height:11.111%;">
+              <span class="coop-label">2 fő: Minecraft világ</span>
+            </div>
+            <!-- 6. Világítótorony (7–8. sor, 13. oszlop: 2 fő) -->
+            <div class="coop-box label-below" style="left:85.714%; top:66.667%; width:7.143%; height:22.222%;">
+              <span class="coop-label">2 fő: Világítótorony</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p class="poster-caption">
+        Kattints a <strong>„✨ Közös csoportok kiemelése”</strong> gombra, hogy lásd, hol dolgozott össze 2 vagy 3 barát szomszédos csempéken — vagy kattints magára a képre a közeli nagyításhoz!
+      </p>
+    </section>
+
+    <!-- 3 INSPIRÁCIÓS KÁRTYA -->
+    <section class="info-grid" aria-label="Tippek a rajzoláshoz">
+      <article class="card info-card">
+        <div class="head">
+          <div class="ico" aria-hidden="true">🎮</div>
+          <h2>Mit érdemes rajzolni?</h2>
+        </div>
+        <ul>
+          <li><strong>Játékos ikonok:</strong> Creeper, gyémántkard, TNT, Among Us, szív, bájital, Pokélabda, kontroller, csillag.</li>
+          <li><strong>Állatok és lények:</strong> cica, róka, béka, axolotl, pingvin, panda, kiskacsa, méhecske, dínó, nyuszi.</li>
+          <li><strong>Finomságok és természet:</strong> pizza, fánk, fagyi, boba tea, dinnye, kaktusz, bolygó, tábortűz, szivárvány.</li>
+          <li><strong>Saját stílus:</strong> magyar zászló vagy szív, focilabda, fejhallgató, hangjegy, színes sakktábla vagy absztrakt minta!</li>
+        </ul>
+      </article>
+
+      <article class="card info-card">
+        <div class="head">
+          <div class="ico" aria-hidden="true">🤝</div>
+          <h2>Önállóan vagy párban?</h2>
+        </div>
+        <p>
+          A mozaik akkor is <strong>szuper látványos</strong>, ha a legtöbben saját, önálló négyzetet rajzoltok — ettől lesz olyan színes és változatos!
+        </p>
+        <p>
+          Ha viszont <strong>1–2 barátoddal összefognátok</strong> egy közös rakétára, sárkányra vagy tájképre, kérjetek egymás melletti csempeszámokat. A szerkesztőben a <strong>3×3 Szomszédság</strong> nézet élőben segít pontosan összeilleszteni a széleket!
+        </p>
+      </article>
+
+      <article class="card info-card">
+        <div class="head">
+          <div class="ico" aria-hidden="true">🖨️</div>
+          <h2>Tippek a szép A2 poszterhez</h2>
+        </div>
+        <ul>
+          <li>A kinyomtatott A2-es poszteren minden diák csempéje kb. <strong>4 × 4 cm</strong> lesz — minden egyes pixel jól látszik majd!</li>
+          <li><strong>Kontúr trükk:</strong> egy fekete vagy sötét körvonal azonnal kiemeli a figurádat a háttérből.</li>
+          <li>Nyugodtan színezd ki a csempéd <strong>hátterét is</strong> egy világos vagy kontrasztos színnel, és a végén ne felejts el a <strong>Mentés</strong> gombra kattintani!</li>
+        </ul>
+      </article>
+    </section>
+
+    <!-- GOMBOK -->
+    <div class="cta-row">
+      <a class="btn" href="student.html">🎨 Rajzolás indítása</a>
+      <a class="btn btn-secondary" href="https://sites.google.com/view/reguly-info/home">← Vissza a Reguly-Info oldalra</a>
+    </div>
+
+    <p class="footer-note">Reguly • Digitális kultúra • Közösségi Pixel Art Mozaik (példa előnézet)</p>
+  </main>
+
+  <!-- NAGYÍTÁS ABLAK -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Nagyított példa mozaik">
+    <div class="lightbox-inner">
+      <img src="mural-example.png" alt="Nagyított közösségi pixel art mozaik példa" />
+    </div>
+    <div class="lightbox-bar">
+      <span>Kattints bárhová (vagy nyomd meg az Esc billentyűt) a bezáráshoz</span>
+      <button id="closeLightboxBtn" class="tab-btn" type="button">✕ Bezárás</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const toggleCoopBtn = document.getElementById("toggleCoopBtn");
+      const coopOverlay = document.getElementById("coopOverlay");
+      const muralStage = document.getElementById("muralStage");
+      const zoomBtn = document.getElementById("zoomBtn");
+      const lightbox = document.getElementById("lightbox");
+      const closeLightboxBtn = document.getElementById("closeLightboxBtn");
+
+      toggleCoopBtn.addEventListener("click", () => {
+        const next = toggleCoopBtn.getAttribute("aria-pressed") !== "true";
+        toggleCoopBtn.setAttribute("aria-pressed", String(next));
+        coopOverlay.classList.toggle("visible", next);
+        coopOverlay.setAttribute("aria-hidden", String(!next));
+        toggleCoopBtn.textContent = next
+          ? "✨ Kiemelés kikapcsolása"
+          : "✨ Közös csoportok kiemelése";
+      });
+
+      function openLightbox() {
+        lightbox.classList.add("open");
+      }
+      function closeLightbox() {
+        lightbox.classList.remove("open");
+      }
+
+      muralStage.addEventListener("click", openLightbox);
+      zoomBtn.addEventListener("click", openLightbox);
+      closeLightboxBtn.addEventListener("click", closeLightbox);
+      lightbox.addEventListener("click", (e) => {
+        if (e.target === lightbox) closeLightbox();
+      });
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeLightbox();
+      });
+    })();
+  </script>
+</body>
+</html>
