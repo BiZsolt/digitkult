@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tanári felület — Közösségi Pixel Art Mozaik</title>
+  <script src="config.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #273549;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --free-bg: #f1f5f9;
+      --free-border: #cbd5e1;
+      --free-text: #334155;
+      --assigned-bg: #fef3c7;
+      --assigned-border: #f59e0b;
+      --assigned-text: #92400e;
+      --saved-bg: #dcfce7;
+      --saved-border: #22c55e;
+      --saved-text: #166534;
+      --locked-bg: #dbeafe;
+      --locked-border: #3b82f6;
+      --locked-text: #1e40af;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background: #0f172a;
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    button, input, select { font-family: inherit; }
+
+    .demo-banner {
+      background: #422006;
+      color: #fde68a;
+      border-bottom: 1px solid #854d0e;
+      padding: 7px 16px;
+      font-size: 13px;
+      text-align: center;
+      display: none;
+    }
+
+    /* ---- PIN BELÉPÉS ---- */
+    #pinScreen {
+      min-height: calc(100vh - 40px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .pin-card {
+      width: 100%;
+      max-width: 410px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 34px 28px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .pin-card h1 { margin: 0 0 8px; font-size: 24px; }
+    .pin-card p { margin: 0 0 20px; font-size: 14px; color: var(--muted); line-height: 1.5; }
+    .pin-input {
+      width: 100%;
+      padding: 14px;
+      font-size: 22px;
+      text-align: center;
+      letter-spacing: 0.2em;
+      background: #0f172a;
+      color: var(--text);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      outline: none;
+    }
+    .pin-input:focus { border-color: var(--accent); }
+    .pin-error {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      font-size: 13px;
+      display: none;
+    }
+
+    /* ---- TANÁRI VEZÉRLŐPULT ---- */
+    #dashboard {
+      display: none;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      background: #0b1120;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .brand h1 { margin: 0; font-size: 18px; }
+    .brand .sub { font-size: 12px; color: var(--muted); }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .btn:hover:not(:disabled) { background: var(--surface-2); border-color: #64748b; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      border-color: #2563eb;
+      color: white;
+    }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn-green {
+      background: #16a34a;
+      border-color: #16a34a;
+      color: white;
+    }
+    .btn-green:hover:not(:disabled) { background: #15803d; }
+    .btn-amber {
+      background: #d97706;
+      border-color: #d97706;
+      color: white;
+    }
+    .btn-amber:hover:not(:disabled) { background: #b45309; }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+    .btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.28); }
+
+    .stats-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+    }
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+    .dot.free { background: var(--free-bg); border: 1px solid #94a3b8; }
+    .dot.assigned { background: var(--assigned-border); }
+    .dot.saved { background: var(--saved-border); }
+    .dot.locked { background: var(--locked-border); }
+
+    .view-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 2px;
+    }
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .segmented button.active {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
+    .main-layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 350px;
+      gap: 18px;
+      padding: 18px 20px;
+      max-width: 1600px;
+      width: 100%;
+      margin: 0 auto;
+      align-items: start;
+    }
+
+    .grid-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .grid-hint {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: var(--muted);
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .tile-grid {
+      display: grid;
+      grid-template-columns: repeat(14, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .tile-grid.artwork-view {
+      gap: 2px;
+      background: #0b1120;
+      padding: 6px;
+      border-radius: 10px;
+    }
+
+    .tile-cell {
+      position: relative;
+      aspect-ratio: 1;
+      border-radius: 8px;
+      border: 2px solid var(--free-border);
+      background: var(--free-bg);
+      color: var(--free-text);
+      cursor: pointer;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      transition: transform 0.08s, box-shadow 0.12s;
+    }
+    .tile-grid.artwork-view .tile-cell {
+      border-radius: 2px;
+      border-width: 1px;
+    }
+    .tile-cell:hover {
+      transform: scale(1.06);
+      z-index: 4;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+    }
+    .tile-cell.status-free {
+      background: var(--free-bg);
+      border-color: var(--free-border);
+      color: var(--free-text);
+    }
+    .tile-cell.status-assigned {
+      background: var(--assigned-bg);
+      border-color: var(--assigned-border);
+      color: var(--assigned-text);
+    }
+    .tile-cell.status-saved {
+      background: #ffffff;
+      border-color: var(--saved-border);
+      color: var(--saved-text);
+    }
+    .tile-cell.status-locked {
+      background: #ffffff;
+      border-color: var(--locked-border);
+      color: var(--locked-text);
+    }
+
+    .tile-cell.selected {
+      box-shadow: 0 0 0 3px #ffffff, 0 0 0 6px var(--accent);
+      z-index: 6;
+      transform: scale(1.05);
+    }
+    .tile-cell.neighbor-highlight {
+      box-shadow: 0 0 0 2px #fde047;
+      z-index: 3;
+    }
+
+    .tile-cell canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+
+    .tile-num {
+      position: relative;
+      z-index: 2;
+      font-weight: 800;
+      font-size: clamp(11px, 1.1vw, 15px);
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    .tile-cell.has-art .tile-num {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      font-size: 10px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: rgba(15, 23, 42, 0.78);
+      color: #ffffff;
+    }
+    .tile-grid.artwork-view .tile-cell.has-art .tile-num {
+      opacity: 0.55;
+      font-size: 9px;
+    }
+    .tile-cell.status-locked::after {
+      content: "🔒";
+      position: absolute;
+      bottom: 2px;
+      right: 2px;
+      font-size: 10px;
+      z-index: 2;
+      background: rgba(30, 64, 175, 0.85);
+      border-radius: 4px;
+      padding: 0 2px;
+    }
+    .tile-note-dot {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #0284c7;
+      z-index: 2;
+      border: 1px solid #fff;
+    }
+
+    /* Jobb oldali részletező panel */
+    .inspector {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      position: sticky;
+      top: 16px;
+    }
+    .inspector-empty {
+      text-align: center;
+      padding: 40px 16px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .insp-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .insp-title {
+      font-size: 22px;
+      font-weight: 800;
+      margin: 0;
+    }
+    .insp-coords {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .status-badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .status-badge.free { background: #334155; color: #e2e8f0; }
+    .status-badge.assigned { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .status-badge.saved { background: rgba(34, 197, 94, 0.2); color: #86efac; }
+    .status-badge.locked { background: rgba(59, 130, 246, 0.25); color: #93c5fd; }
+
+    .code-box {
+      background: #0b1120;
+      border: 2px solid var(--accent);
+      border-radius: 14px;
+      padding: 14px;
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    .code-box-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .code-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 34px;
+      font-weight: 900;
+      letter-spacing: 0.2em;
+      color: #ffffff;
+      user-select: all;
+    }
+    .code-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .insp-preview-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 14px;
+    }
+    #inspCanvas {
+      width: 96px;
+      height: 96px;
+      image-rendering: pixelated;
+      background: #ffffff;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      flex-shrink: 0;
+    }
+    .insp-meta {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+    .insp-meta strong { color: var(--text); }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 14px 0 6px;
+    }
+
+    .status-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .status-btns .btn.current {
+      outline: 2px solid #ffffff;
+    }
+
+    .note-row {
+      display: flex;
+      gap: 6px;
+    }
+    .note-input {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    .neighbor-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .neighbor-chip {
+      padding: 5px 9px;
+      font-size: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .neighbor-chip.is-free {
+      border-color: #22c55e;
+      color: #86efac;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #1e293b;
+      border: 1px solid var(--accent);
+      color: #ffffff;
+      padding: 11px 16px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 100;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 60;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      max-width: 840px;
+      width: 100%;
+      max-height: 92vh;
+      overflow-y: auto;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .modal-header h2 { margin: 0; font-size: 19px; }
+
+    .export-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 13px;
+    }
+    .field label { color: var(--muted); font-weight: 600; }
+    .field input, .field select {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .poster-preview-wrap {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+    #exportPreviewCanvas {
+      max-width: 100%;
+      max-height: 360px;
+      border-radius: 4px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    .export-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    @media (max-width: 1120px) {
+      .main-layout { grid-template-columns: 1fr; }
+      .inspector { position: static; }
+    }
+  </style>
+</head>
+<body>
+  <div id="demoBanner" class="demo-banner">
+    <strong>Helyi Demó Mód</strong> — Demó tanári PIN-kód: <strong>1234</strong>. Éles használathoz másold be a Google Apps Script URL-t a <code>config.js</code> fájlba.
+  </div>
+
+  <!-- PIN BELÉPÉS -->
+  <main id="pinScreen">
+    <div class="pin-card">
+      <h1>Tanári felület</h1>
+      <p>Add meg a tanári PIN-kódot a csempék kiosztásához, a kódok megtekintéséhez, moderáláshoz és az A2 poszter exportálásához.</p>
+      <form id="pinForm" autocomplete="off">
+        <input id="pinInput" class="pin-input" type="password" placeholder="Tanári PIN" autofocus required />
+        <button id="pinSubmitBtn" class="btn btn-primary" style="width:100%; justify-content:center; padding:13px; margin-top:14px; font-size:15px;" type="submit">
+          Tanári felület megnyitása →
+        </button>
+      </form>
+      <div id="pinError" class="pin-error"></div>
+    </div>
+  </main>
+
+  <!-- VEZÉRLŐPULT -->
+  <section id="dashboard">
+    <header class="topbar">
+      <div class="brand">
+        <div>
+          <h1>Tanári kiosztó és moderáló felület</h1>
+          <div class="sub">126 csempe (14 × 9 fekvő) • Kattints bármelyik csempére a kódjához és kiosztásához</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <label class="btn" id="privacyModeLabel" style="cursor:pointer; border-color:#22c55e; background:rgba(34,197,94,0.14); color:#86efac;" title="Be van kapcsolva: egyetlen hozzáférési kód sem jelenik meg a képernyőn (biztonságos okostáblán)">
+          <input id="hideCodesToggle" type="checkbox" checked style="accent-color:#22c55e;" />
+          🛡️ Kódok elrejtve (Okostábla)
+        </label>
+        <button id="refreshBtn" class="btn" type="button">↻ Frissítés</button>
+        <label class="btn" style="cursor:pointer;">
+          <input id="autoRefreshToggle" type="checkbox" checked style="accent-color:#38bdf8;" />
+          Auto-frissítés
+        </label>
+        <button id="openDisplayBtn" class="btn" type="button">🖥️ Okostábla nézet</button>
+        <button id="downloadCsvBtn" class="btn" type="button">📄 Kódlista (CSV)</button>
+        <button id="lockAllBtn" class="btn btn-amber" type="button">🔒 Összes zárolása</button>
+        <button id="unlockAllBtn" class="btn" type="button">🔓 Összes feloldása</button>
+        <button id="exportModalBtn" class="btn btn-green" type="button">🖨️ A2 nyomtatás exportálása</button>
+      </div>
+    </header>
+
+    <div class="stats-bar">
+      <div class="legend">
+        <span class="legend-item"><span class="dot free"></span> Szabad: <strong id="countFree">0</strong></span>
+        <span class="legend-item"><span class="dot assigned"></span> Kiosztva: <strong id="countAssigned">0</strong></span>
+        <span class="legend-item"><span class="dot saved"></span> Mentve: <strong id="countSaved">0</strong></span>
+        <span class="legend-item"><span class="dot locked"></span> Zárolva: <strong id="countLocked">0</strong></span>
+      </div>
+
+      <div class="view-controls">
+        <span id="lastUpdatedLabel" style="color:var(--muted);">Szinkronizálva</span>
+        <div class="segmented">
+          <button id="viewAllotBtn" class="active" type="button">Kiosztási rács</button>
+          <button id="viewArtBtn" type="button">Alkotások áttekintése</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="main-layout">
+      <!-- 14x9 RÁCS -->
+      <div class="grid-panel">
+        <div class="grid-hint">
+          <span>Kattints egy csempére a kódjához — a szomszédos csempék sárgával kiemelődnek az együttműködő párok/csoportok gyors kiosztásához.</span>
+          <span style="font-size:12px;">1. sor = Felső (1–14) • 9. sor = Alsó (113–126)</span>
+        </div>
+        <div id="tileGrid" class="tile-grid"></div>
+      </div>
+
+      <!-- RÉSZLETEZŐ PANEL -->
+      <aside class="inspector">
+        <div id="inspectorEmpty" class="inspector-empty">
+          <strong>Válassz egy csempét a rácson!</strong><br />
+          Kattints bármelyik számozott csempére (1–126) a hozzáférési kód megtekintéséhez, kiosztáshoz, a szabad szomszédok ellenőrzéséhez vagy moderáláshoz.
+        </div>
+
+        <div id="inspectorContent" style="display:none;">
+          <div class="insp-header">
+            <div>
+              <h2 id="inspTitle" class="insp-title">Csempe #1</h2>
+              <div id="inspCoords" class="insp-coords">1. sor, 1. oszlop</div>
+            </div>
+            <span id="inspStatusBadge" class="status-badge free">SZABAD</span>
+          </div>
+
+          <div class="code-box">
+            <div id="codeBoxLabel" class="code-box-label">Kód elrejtve (Okostábla mód)</div>
+            <div id="inspCode" class="code-value">•••••</div>
+            <div id="codeBoxHint" style="font-size:11px; color:var(--muted); margin-top:4px;">Olvasd le a csempe kódját a nyomtatott kódlistáról!</div>
+            <div class="code-actions">
+              <button id="assignAndCopyBtn" class="btn btn-primary" type="button">✓ Kiosztva jelölése</button>
+              <button id="revealOneBtn" class="btn" type="button">👁️ Kód mutatása</button>
+              <button id="copyCodeBtn" class="btn" type="button" style="display:none;">📋 Másolás</button>
+            </div>
+          </div>
+
+          <div class="insp-preview-wrap">
+            <canvas id="inspCanvas" width="16" height="16"></canvas>
+            <div class="insp-meta">
+              <div>Kiszínezett pixelek: <strong id="inspPixelCount">0 / 256</strong></div>
+              <div>Utolsó frissítés: <strong id="inspUpdated">Még nincs</strong></div>
+            </div>
+          </div>
+
+          <div class="section-label">Csempe állapota</div>
+          <div class="status-btns">
+            <button class="btn" data-set-status="free" type="button">⬜ Szabad</button>
+            <button class="btn" data-set-status="assigned" type="button">🟨 Kiosztva</button>
+            <button class="btn" data-set-status="saved" type="button">🟩 Mentve</button>
+            <button class="btn" data-set-status="locked" type="button">🔒 Zárolva</button>
+          </div>
+
+          <div class="section-label">Szomszédos csempék</div>
+          <div id="neighborChips" class="neighbor-chips"></div>
+
+          <div class="section-label">Privát tanári megjegyzés (opcionális)</div>
+          <div class="note-row">
+            <input id="noteInput" class="note-input" type="text" maxlength="80" placeholder="pl. 6.a / 4-es gép" />
+            <button id="saveNoteBtn" class="btn" type="button">Mentés</button>
+          </div>
+
+          <div class="section-label">Moderálás és hibakezelés</div>
+          <div style="display:flex; flex-direction:column; gap:7px;">
+            <button id="regenCodeBtn" class="btn" type="button">🔑 Új kód generálása</button>
+            <button id="clearKeepBtn" class="btn btn-danger" type="button">🧹 Rajz törlése (kiosztva marad)</button>
+            <button id="clearFreeBtn" class="btn btn-danger" type="button">🗑️ Rajz törlése és felszabadítás</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- A2 NYOMTATÁSI EXPORT ABLAK -->
+  <div id="exportModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Exportálás A2 nyomtatáshoz (594 × 420 mm)</h2>
+        <button id="closeExportBtn" class="btn" type="button">✕ Bezárás</button>
+      </div>
+
+      <div class="export-grid">
+        <div class="field">
+          <label for="expTitle">Poszter címe (üresen hagyva nincs fejléc)</label>
+          <input id="expTitle" type="text" />
+        </div>
+        <div class="field">
+          <label for="expSubtitle">Alcím</label>
+          <input id="expSubtitle" type="text" />
+        </div>
+        <div class="field">
+          <label for="expTheme">Poszter háttérszíne</label>
+          <select id="expTheme">
+            <option value="light">Hófehér papír (nyomtatáshoz ajánlott)</option>
+            <option value="dark">Sötét galéria háttér (#0F172A)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="expGrid">Csempe elválasztó vonalak</label>
+          <select id="expGrid">
+            <option value="none">Nincs (egységes mozaik)</option>
+            <option value="subtle">Finom elválasztó rács</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="poster-preview-wrap">
+        <canvas id="exportPreviewCanvas" width="1188" height="840"></canvas>
+      </div>
+
+      <div class="export-buttons">
+        <button id="dlSvgBtn" class="btn btn-green" type="button">⬇️ A2 nyomtatási SVG letöltése (Ajánlott — tűéles vektor)</button>
+        <button id="dlPngA2Btn" class="btn btn-primary" type="button">⬇️ A2 300 DPI PNG letöltése (7016 × 4961 px)</button>
+        <button id="dlPngRawBtn" class="btn" type="button">⬇️ Nyers mozaik PNG (2240 × 1440 px)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (function () {
+      const CFG = window.PIXEL_MURAL_CONFIG;
+      const API = window.PIXEL_MURAL_API;
+      const S = CFG.TILE_SIZE;
+
+      const STATUS_HU = {
+        free: "Szabad",
+        assigned: "Kiosztva",
+        saved: "Mentve",
+        locked: "Zárolva"
+      };
+
+      const demoBanner = document.getElementById("demoBanner");
+      const pinScreen = document.getElementById("pinScreen");
+      const pinForm = document.getElementById("pinForm");
+      const pinInput = document.getElementById("pinInput");
+      const pinSubmitBtn = document.getElementById("pinSubmitBtn");
+      const pinError = document.getElementById("pinError");
+      const dashboard = document.getElementById("dashboard");
+
+      const tileGrid = document.getElementById("tileGrid");
+      const hideCodesToggle = document.getElementById("hideCodesToggle");
+      const privacyModeLabel = document.getElementById("privacyModeLabel");
+      const refreshBtn = document.getElementById("refreshBtn");
+      const autoRefreshToggle = document.getElementById("autoRefreshToggle");
+      const openDisplayBtn = document.getElementById("openDisplayBtn");
+      const downloadCsvBtn = document.getElementById("downloadCsvBtn");
+      const lockAllBtn = document.getElementById("lockAllBtn");
+      const unlockAllBtn = document.getElementById("unlockAllBtn");
+      const exportModalBtn = document.getElementById("exportModalBtn");
+
+      const viewAllotBtn = document.getElementById("viewAllotBtn");
+      const viewArtBtn = document.getElementById("viewArtBtn");
+      const lastUpdatedLabel = document.getElementById("lastUpdatedLabel");
+
+      const inspectorEmpty = document.getElementById("inspectorEmpty");
+      const inspectorContent = document.getElementById("inspectorContent");
+      const inspTitle = document.getElementById("inspTitle");
+      const inspCoords = document.getElementById("inspCoords");
+      const inspStatusBadge = document.getElementById("inspStatusBadge");
+      const codeBoxLabel = document.getElementById("codeBoxLabel");
+      const codeBoxHint = document.getElementById("codeBoxHint");
+      const inspCode = document.getElementById("inspCode");
+      const revealOneBtn = document.getElementById("revealOneBtn");
+      const inspCanvas = document.getElementById("inspCanvas");
+      const inspCtx = inspCanvas.getContext("2d");
+      const inspPixelCount = document.getElementById("inspPixelCount");
+      const inspUpdated = document.getElementById("inspUpdated");
+      const neighborChips = document.getElementById("neighborChips");
+      const noteInput = document.getElementById("noteInput");
+      const saveNoteBtn = document.getElementById("saveNoteBtn");
+      const assignAndCopyBtn = document.getElementById("assignAndCopyBtn");
+      const copyCodeBtn = document.getElementById("copyCodeBtn");
+      const regenCodeBtn = document.getElementById("regenCodeBtn");
+      const clearKeepBtn = document.getElementById("clearKeepBtn");
+      const clearFreeBtn = document.getElementById("clearFreeBtn");
+
+      const exportModal = document.getElementById("exportModal");
+      const closeExportBtn = document.getElementById("closeExportBtn");
+      const expTitle = document.getElementById("expTitle");
+      const expSubtitle = document.getElementById("expSubtitle");
+      const expTheme = document.getElementById("expTheme");
+      const expGrid = document.getElementById("expGrid");
+      const exportPreviewCanvas = document.getElementById("exportPreviewCanvas");
+      const dlSvgBtn = document.getElementById("dlSvgBtn");
+      const dlPngA2Btn = document.getElementById("dlPngA2Btn");
+      const dlPngRawBtn = document.getElementById("dlPngRawBtn");
+      const toastEl = document.getElementById("toast");
+
+      if (API.isDemoMode) {
+        demoBanner.style.display = "block";
+      }
+
+      let teacherPin = "";
+      let tiles = [];
+      let selectedTileNum = null;
+      let hideCodes = true; // Alapértelmezetten rejtve az okostáblás használathoz
+      let revealedTileNum = null;
+      let pollTimer = null;
+      let toastTimer = null;
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+      }
+
+      function getTile(n) {
+        return tiles.find((t) => t.n === n) || null;
+      }
+
+      function getNeighbors(n) {
+        const t = getTile(n);
+        if (!t) return [];
+        const list = [];
+        const dirs = [
+          { label: "Fent", r: t.row - 1, c: t.col },
+          { label: "Jobb", r: t.row, c: t.col + 1 },
+          { label: "Lent", r: t.row + 1, c: t.col },
+          { label: "Bal", r: t.row, c: t.col - 1 }
+        ];
+        dirs.forEach((d) => {
+          if (d.r >= 1 && d.r <= CFG.ROWS && d.c >= 1 && d.c <= CFG.COLS) {
+            const num = (d.r - 1) * CFG.COLS + d.c;
+            const nt = getTile(num);
+            if (nt) list.push({ dir: d.label, tile: nt });
+          }
+        });
+        return list;
+      }
+
+      async function fetchBoard(silent) {
+        if (!teacherPin) return;
+        if (!silent) refreshBtn.disabled = true;
+        try {
+          const res = await API.teacherGetBoard(teacherPin);
+          if (!res.ok) {
+            if (!silent) showToast(res.error || "Nem sikerült betölteni a táblát");
+            return;
+          }
+          tiles = res.tiles;
+          renderStats();
+          renderGrid();
+          if (selectedTileNum) renderInspector();
+          lastUpdatedLabel.textContent = "Frissítve: " + new Date().toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        } catch (err) {
+          if (!silent) showToast("Hálózati hiba frissítés közben");
+        } finally {
+          if (!silent) refreshBtn.disabled = false;
+        }
+      }
+
+      function renderStats() {
+        const counts = { free: 0, assigned: 0, saved: 0, locked: 0 };
+        tiles.forEach((t) => {
+          counts[t.status] = (counts[t.status] || 0) + 1;
+        });
+        document.getElementById("countFree").textContent = counts.free;
+        document.getElementById("countAssigned").textContent = counts.assigned;
+        document.getElementById("countSaved").textContent = counts.saved;
+        document.getElementById("countLocked").textContent = counts.locked;
+      }
+
+      function renderGrid() {
+        const neighborNums = new Set(
+          selectedTileNum ? getNeighbors(selectedTileNum).map((x) => x.tile.n) : []
+        );
+
+        tileGrid.innerHTML = "";
+        tiles.forEach((t) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          const hasArt = API.hasAnyPaintedPixel(t.pixels);
+          btn.className = [
+            "tile-cell",
+            "status-" + t.status,
+            hasArt ? "has-art" : "",
+            t.n === selectedTileNum ? "selected" : "",
+            neighborNums.has(t.n) ? "neighbor-highlight" : ""
+          ].filter(Boolean).join(" ");
+
+          btn.title = hideCodes
+            ? `Csempe #${t.n} (${t.row}. sor, ${t.col}. oszlop) — ${STATUS_HU[t.status] || t.status}`
+            : `Csempe #${t.n} (${t.row}. sor, ${t.col}. oszlop) — ${STATUS_HU[t.status] || t.status} — Kód: ${t.code}` + (t.note ? ` — ${t.note}` : "");
+
+          if (hasArt) {
+            const c = document.createElement("canvas");
+            c.width = S;
+            c.height = S;
+            const cctx = c.getContext("2d");
+            API.drawTileToContext(cctx, t.pixels, 0, 0, 1, "#ffffff");
+            btn.appendChild(c);
+          }
+
+          const numSpan = document.createElement("span");
+          numSpan.className = "tile-num";
+          numSpan.textContent = t.n;
+          btn.appendChild(numSpan);
+
+          if (t.note) {
+            const dot = document.createElement("span");
+            dot.className = "tile-note-dot";
+            btn.appendChild(dot);
+          }
+
+          btn.addEventListener("click", () => {
+            selectedTileNum = t.n;
+            revealedTileNum = null; // Másik csempére kattintva automatikusan elrejti a kódot
+            renderGrid();
+            renderInspector();
+          });
+
+          tileGrid.appendChild(btn);
+        });
+      }
+
+      function renderInspector() {
+        const t = getTile(selectedTileNum);
+        if (!t) {
+          inspectorEmpty.style.display = "block";
+          inspectorContent.style.display = "none";
+          return;
+        }
+        inspectorEmpty.style.display = "none";
+        inspectorContent.style.display = "block";
+
+        inspTitle.textContent = `Csempe #${t.n}`;
+        inspCoords.textContent = `${t.row}. sor, ${t.col}. oszlop`;
+        inspStatusBadge.textContent = (STATUS_HU[t.status] || t.status).toUpperCase();
+        inspStatusBadge.className = "status-badge " + t.status;
+
+        const isCodeVisible = !hideCodes || revealedTileNum === t.n;
+        if (isCodeVisible) {
+          codeBoxLabel.textContent = "Diák hozzáférési kód";
+          inspCode.textContent = t.code;
+          codeBoxHint.style.display = "none";
+          assignAndCopyBtn.textContent = "✓ Kiosztás és másolás";
+          revealOneBtn.style.display = hideCodes ? "inline-flex" : "none";
+          revealOneBtn.textContent = "🙈 Elrejtés";
+          copyCodeBtn.style.display = "inline-flex";
+        } else {
+          codeBoxLabel.textContent = "Kód elrejtve (Okostábla mód)";
+          inspCode.textContent = "•••••";
+          codeBoxHint.textContent = `Keresd ki a #${t.n} csempe kódját a nyomtatott listáról!`;
+          codeBoxHint.style.display = "block";
+          assignAndCopyBtn.textContent = "✓ Kiosztva jelölése";
+          revealOneBtn.style.display = "inline-flex";
+          revealOneBtn.textContent = "👁️ Kód mutatása";
+          copyCodeBtn.style.display = "none";
+        }
+        noteInput.value = t.note || "";
+
+        API.drawTileToContext(inspCtx, t.pixels, 0, 0, 1, "#ffffff");
+
+        let painted = 0;
+        for (let i = 0; i < t.pixels.length; i++) {
+          if (t.pixels[i] !== ".") painted++;
+        }
+        inspPixelCount.textContent = `${painted} / ${S * S}`;
+        inspUpdated.textContent = t.updatedAt
+          ? new Date(t.updatedAt).toLocaleString("hu-HU", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+          : "Még nincs";
+
+        document.querySelectorAll("[data-set-status]").forEach((b) => {
+          b.classList.toggle("current", b.dataset.setStatus === t.status);
+        });
+
+        neighborChips.innerHTML = "";
+        getNeighbors(t.n).forEach(({ dir, tile: nt }) => {
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "neighbor-chip" + (nt.status === "free" ? " is-free" : "");
+          chip.textContent = `${dir}: #${nt.n} (${STATUS_HU[nt.status] || nt.status})`;
+          chip.addEventListener("click", () => {
+            selectedTileNum = nt.n;
+            revealedTileNum = null;
+            renderGrid();
+            renderInspector();
+          });
+          neighborChips.appendChild(chip);
+        });
+      }
+
+      async function updateSelectedTile(updates, msg) {
+        if (!selectedTileNum) return;
+        const res = await API.teacherUpdateTile(teacherPin, selectedTileNum, updates);
+        if (!res.ok) {
+          showToast(res.error || "Sikertelen frissítés");
+          return;
+        }
+        const idx = tiles.findIndex((t) => t.n === selectedTileNum);
+        if (idx >= 0) tiles[idx] = res.tile;
+        renderStats();
+        renderGrid();
+        renderInspector();
+        if (msg) showToast(msg);
+      }
+
+      function copyToClipboard(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(() => {});
+        }
+      }
+
+      assignAndCopyBtn.addEventListener("click", async () => {
+        const t = getTile(selectedTileNum);
+        if (!t) return;
+        const isCodeVisible = !hideCodes || revealedTileNum === t.n;
+        if (isCodeVisible) {
+          copyToClipboard(t.code);
+          if (t.status === "free") {
+            await updateSelectedTile({ status: "assigned" }, `A(z) #${t.n} csempe kiosztva • Kód (${t.code}) másolva!`);
+          } else {
+            showToast(`A(z) #${t.n} csempe kódja (${t.code}) vágólapra másolva`);
+          }
+        } else {
+          if (t.status === "free") {
+            await updateSelectedTile({ status: "assigned" }, `A(z) #${t.n} csempe kiosztottként megjelölve!`);
+          } else {
+            showToast(`A(z) #${t.n} csempe már ${STATUS_HU[t.status] || t.status} állapotban van.`);
+          }
+        }
+      });
+
+      revealOneBtn.addEventListener("click", () => {
+        if (!selectedTileNum) return;
+        revealedTileNum = (revealedTileNum === selectedTileNum) ? null : selectedTileNum;
+        renderInspector();
+      });
+
+      hideCodesToggle.addEventListener("change", () => {
+        hideCodes = hideCodesToggle.checked;
+        revealedTileNum = null;
+        if (hideCodes) {
+          privacyModeLabel.style.borderColor = "#22c55e";
+          privacyModeLabel.style.background = "rgba(34,197,94,0.14)";
+          privacyModeLabel.style.color = "#86efac";
+          showToast("Okostábla mód bekapcsolva — a kódok rejtve maradnak");
+        } else {
+          privacyModeLabel.style.borderColor = "#f59e0b";
+          privacyModeLabel.style.background = "rgba(245,158,11,0.18)";
+          privacyModeLabel.style.color = "#fde68a";
+          showToast("Figyelem: a kódok most láthatóak a képernyőn!");
+        }
+        renderGrid();
+        if (selectedTileNum) renderInspector();
+      });
+
+      copyCodeBtn.addEventListener("click", () => {
+        const t = getTile(selectedTileNum);
+        if (!t) return;
+        copyToClipboard(t.code);
+        showToast(hideCodes ? `A(z) #${t.n} csempe kódja vágólapra másolva` : `Kód másolva: ${t.code}`);
+      });
+
+      document.querySelectorAll("[data-set-status]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const st = btn.dataset.setStatus;
+          updateSelectedTile({ status: st }, `A(z) #${selectedTileNum} csempe állapota: ${STATUS_HU[st]}`);
+        });
+      });
+
+      saveNoteBtn.addEventListener("click", () => {
+        updateSelectedTile({ note: noteInput.value.trim() }, "Megjegyzés elmentve");
+      });
+
+      regenCodeBtn.addEventListener("click", async () => {
+        const t = getTile(selectedTileNum);
+        if (!t) return;
+        const oldLabel = hideCodes ? "A régi kód" : `A régi kód (${t.code})`;
+        if (!confirm(`Új hozzáférési kódot generálsz a(z) #${t.n} csempéhez? ${oldLabel} azonnal érvénytelenné válik.`)) return;
+        const res = await API.teacherRegenerateCode(teacherPin, t.n);
+        if (!res.ok) { showToast(res.error || "Hiba történt"); return; }
+        const idx = tiles.findIndex((x) => x.n === t.n);
+        if (idx >= 0) tiles[idx] = res.tile;
+        renderInspector();
+        showToast(hideCodes
+          ? `Új kód legenerálva a(z) #${t.n} csempéhez (rejtve — nézd meg a Google Táblázatban vagy kapcsold ki az Okostábla módot)`
+          : `A(z) #${t.n} csempe új kódja: ${res.tile.code}`);
+      });
+
+      async function clearSelected(resetStatus, clearNote) {
+        const t = getTile(selectedTileNum);
+        if (!t) return;
+        const label = resetStatus === "free"
+          ? "törlöd a rajzot ÉS visszaállítod SZABAD állapotba"
+          : "törlöd a rajzot (a csempe kiosztva marad)";
+        if (!confirm(`Biztosan ${label} a(z) #${t.n} csempénél?`)) return;
+        const res = await API.teacherClearTile(teacherPin, t.n, resetStatus, clearNote);
+        if (!res.ok) { showToast(res.error || "Hiba történt"); return; }
+        const idx = tiles.findIndex((x) => x.n === t.n);
+        if (idx >= 0) tiles[idx] = res.tile;
+        renderStats();
+        renderGrid();
+        renderInspector();
+        showToast(`A(z) #${t.n} csempe törölve.`);
+      }
+
+      clearKeepBtn.addEventListener("click", () => clearSelected("assigned", false));
+      clearFreeBtn.addEventListener("click", () => clearSelected("free", true));
+
+      lockAllBtn.addEventListener("click", async () => {
+        if (!confirm("Zárolod MIND A 126 csempét? A diákok addig nem tudnak rajzolni, amíg fel nem oldod őket.")) return;
+        const res = await API.teacherBulkLock(teacherPin, true, "all");
+        if (!res.ok) { showToast(res.error || "Hiba történt"); return; }
+        tiles = res.tiles;
+        renderStats();
+        renderGrid();
+        if (selectedTileNum) renderInspector();
+        showToast("Mind a 126 csempe zárolva 🔒");
+      });
+
+      unlockAllBtn.addEventListener("click", async () => {
+        if (!confirm("Feloldod az összes zárolt csempét, hogy a diákok újra szerkeszthessék őket?")) return;
+        const res = await API.teacherBulkLock(teacherPin, false, "all");
+        if (!res.ok) { showToast(res.error || "Hiba történt"); return; }
+        tiles = res.tiles;
+        renderStats();
+        renderGrid();
+        if (selectedTileNum) renderInspector();
+        showToast("Zárolt csempék feloldva 🔓");
+      });
+
+      viewAllotBtn.addEventListener("click", () => {
+        viewAllotBtn.classList.add("active");
+        viewArtBtn.classList.remove("active");
+        tileGrid.classList.remove("artwork-view");
+      });
+      viewArtBtn.addEventListener("click", () => {
+        viewArtBtn.classList.add("active");
+        viewAllotBtn.classList.remove("active");
+        tileGrid.classList.add("artwork-view");
+      });
+
+      refreshBtn.addEventListener("click", () => fetchBoard(false));
+      openDisplayBtn.addEventListener("click", () => window.open("display.html", "_blank"));
+
+      downloadCsvBtn.addEventListener("click", () => {
+        const lines = ["Csempeszam,Sor,Oszlop,Kod,Allapot,Megjegyzes"];
+        tiles.forEach((t) => {
+          const safeNote = '"' + String(t.note || "").replace(/"/g, '""') + '"';
+          lines.push(`${t.n},${t.row},${t.col},${t.code},${STATUS_HU[t.status] || t.status},${safeNote}`);
+        });
+        downloadBlob(new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" }), "csempekodok-elo.csv");
+        showToast("Aktuális kódlista (CSV) letöltve");
+      });
+
+      // ---- A2 Nyomtatás Exportáló (594mm × 420mm) ----
+      expTitle.value = CFG.PROJECT_TITLE;
+      expSubtitle.value = CFG.PROJECT_SUBTITLE;
+
+      function getExportOptions() {
+        return {
+          title: expTitle.value.trim(),
+          subtitle: expSubtitle.value.trim(),
+          dark: expTheme.value === "dark",
+          grid: expGrid.value === "subtle"
+        };
+      }
+
+      function renderA2PosterToCanvas(targetCanvas, opts) {
+        const W = targetCanvas.width;
+        const H = targetCanvas.height;
+        const c = targetCanvas.getContext("2d");
+        c.imageSmoothingEnabled = false;
+
+        c.fillStyle = opts.dark ? "#0f172a" : "#ffffff";
+        c.fillRect(0, 0, W, H);
+
+        const artWCells = CFG.COLS * S;
+        const artHCells = CFG.ROWS * S;
+
+        const marginX = Math.round(W * 0.032);
+        const hasHeader = Boolean(opts.title || opts.subtitle);
+        const topSpace = hasHeader ? Math.round(H * 0.105) : Math.round(H * 0.045);
+        const bottomSpace = Math.round(H * 0.045);
+
+        const availW = W - marginX * 2;
+        const availH = H - topSpace - bottomSpace;
+
+        const pxSize = Math.max(1, Math.floor(Math.min(availW / artWCells, availH / artHCells)));
+        const drawW = artWCells * pxSize;
+        const drawH = artHCells * pxSize;
+        const ox = Math.floor((W - drawW) / 2);
+        const oy = Math.floor(topSpace + (availH - drawH) / 2);
+
+        if (hasHeader) {
+          c.textAlign = "center";
+          c.textBaseline = "middle";
+          const titleFontSize = Math.round(H * 0.036);
+          const subFontSize = Math.round(H * 0.017);
+          const headerMidY = oy / 2;
+
+          if (opts.title) {
+            c.fillStyle = opts.dark ? "#f8fafc" : "#0f172a";
+            c.font = `800 ${titleFontSize}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
+            c.fillText(opts.title, W / 2, opts.subtitle ? headerMidY - subFontSize * 0.65 : headerMidY);
+          }
+          if (opts.subtitle) {
+            c.fillStyle = opts.dark ? "#94a3b8" : "#475569";
+            c.font = `600 ${subFontSize}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
+            c.fillText(opts.subtitle, W / 2, opts.title ? headerMidY + titleFontSize * 0.58 : headerMidY);
+          }
+        }
+
+        c.fillStyle = "#ffffff";
+        c.fillRect(ox, oy, drawW, drawH);
+
+        tiles.forEach((t) => {
+          const tx = ox + (t.col - 1) * S * pxSize;
+          const ty = oy + (t.row - 1) * S * pxSize;
+          API.drawTileToContext(c, t.pixels, tx, ty, pxSize, "#ffffff");
+        });
+
+        if (opts.grid) {
+          c.strokeStyle = opts.dark ? "rgba(15, 23, 42, 0.22)" : "rgba(15, 23, 42, 0.14)";
+          c.lineWidth = Math.max(1, Math.round(W / 2400));
+          for (let col = 1; col < CFG.COLS; col++) {
+            const x = ox + col * S * pxSize;
+            c.beginPath(); c.moveTo(x, oy); c.lineTo(x, oy + drawH); c.stroke();
+          }
+          for (let row = 1; row < CFG.ROWS; row++) {
+            const y = oy + row * S * pxSize;
+            c.beginPath(); c.moveTo(ox, y); c.lineTo(ox + drawW, y); c.stroke();
+          }
+        }
+
+        c.strokeStyle = opts.dark ? "#334155" : "#cbd5e1";
+        c.lineWidth = Math.max(1, Math.round(W / 1400));
+        c.strokeRect(ox - c.lineWidth / 2, oy - c.lineWidth / 2, drawW + c.lineWidth, drawH + c.lineWidth);
+      }
+
+      function buildA2Svg(opts) {
+        const W = 594;
+        const H = 420;
+        const artWCells = CFG.COLS * S;
+        const artHCells = CFG.ROWS * S;
+
+        const marginX = 18;
+        const hasHeader = Boolean(opts.title || opts.subtitle);
+        const topSpace = hasHeader ? 42 : 18;
+        const bottomSpace = 18;
+
+        const availW = W - marginX * 2;
+        const availH = H - topSpace - bottomSpace;
+        const pxMM = Math.min(availW / artWCells, availH / artHCells);
+        const drawW = artWCells * pxMM;
+        const drawH = artHCells * pxMM;
+        const ox = (W - drawW) / 2;
+        const oy = topSpace + (availH - drawH) / 2;
+
+        const bg = opts.dark ? "#0f172a" : "#ffffff";
+        const titleColor = opts.dark ? "#f8fafc" : "#0f172a";
+        const subColor = opts.dark ? "#94a3b8" : "#475569";
+        const frameColor = opts.dark ? "#334155" : "#cbd5e1";
+
+        const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const fmt = (n) => Number(n.toFixed(3));
+
+        const parts = [];
+        parts.push(`<?xml version="1.0" encoding="UTF-8"?>`);
+        parts.push(`<svg xmlns="http://www.w3.org/2000/svg" width="594mm" height="420mm" viewBox="0 0 ${W} ${H}">`);
+        parts.push(`<rect width="${W}" height="${H}" fill="${bg}" />`);
+
+        if (hasHeader) {
+          const midY = oy / 2;
+          if (opts.title) {
+            const y = opts.subtitle ? midY - 3 : midY + 4;
+            parts.push(`<text x="${W / 2}" y="${fmt(y)}" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Arial, sans-serif" font-size="14" font-weight="800" fill="${titleColor}">${esc(opts.title)}</text>`);
+          }
+          if (opts.subtitle) {
+            const y = opts.title ? midY + 8 : midY + 2;
+            parts.push(`<text x="${W / 2}" y="${fmt(y)}" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Arial, sans-serif" font-size="6.5" font-weight="600" fill="${subColor}">${esc(opts.subtitle)}</text>`);
+          }
+        }
+
+        parts.push(`<g shape-rendering="crispEdges">`);
+        parts.push(`<rect x="${fmt(ox)}" y="${fmt(oy)}" width="${fmt(drawW)}" height="${fmt(drawH)}" fill="#ffffff" />`);
+
+        tiles.forEach((t) => {
+          const str = API.sanitizePixels(t.pixels);
+          const baseCol = (t.col - 1) * S;
+          const baseRow = (t.row - 1) * S;
+          for (let y = 0; y < S; y++) {
+            let x = 0;
+            while (x < S) {
+              const ch = str[y * S + x];
+              if (ch === "." || !API.CHAR_TO_HEX[ch]) {
+                x++;
+                continue;
+              }
+              let run = 1;
+              while (x + run < S && str[y * S + x + run] === ch) run++;
+              const rx = ox + (baseCol + x) * pxMM;
+              const ry = oy + (baseRow + y) * pxMM;
+              parts.push(`<rect x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(run * pxMM)}" height="${fmt(pxMM)}" fill="${API.CHAR_TO_HEX[ch]}" />`);
+              x += run;
+            }
+          }
+        });
+        parts.push(`</g>`);
+
+        if (opts.grid) {
+          parts.push(`<g stroke="${opts.dark ? "rgba(15,23,42,0.22)" : "rgba(15,23,42,0.14)"}" stroke-width="0.25">`);
+          for (let col = 1; col < CFG.COLS; col++) {
+            const x = fmt(ox + col * S * pxMM);
+            parts.push(`<line x1="${x}" y1="${fmt(oy)}" x2="${x}" y2="${fmt(oy + drawH)}" />`);
+          }
+          for (let row = 1; row < CFG.ROWS; row++) {
+            const y = fmt(oy + row * S * pxMM);
+            parts.push(`<line x1="${fmt(ox)}" y1="${y}" x2="${fmt(ox + drawW)}" y2="${y}" />`);
+          }
+          parts.push(`</g>`);
+        }
+
+        parts.push(`<rect x="${fmt(ox)}" y="${fmt(oy)}" width="${fmt(drawW)}" height="${fmt(drawH)}" fill="none" stroke="${frameColor}" stroke-width="0.6" />`);
+        parts.push(`</svg>`);
+        return parts.join("\n");
+      }
+
+      function updateExportPreview() {
+        renderA2PosterToCanvas(exportPreviewCanvas, getExportOptions());
+      }
+
+      function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      exportModalBtn.addEventListener("click", () => {
+        exportModal.classList.add("open");
+        updateExportPreview();
+      });
+      closeExportBtn.addEventListener("click", () => exportModal.classList.remove("open"));
+      exportModal.addEventListener("click", (e) => {
+        if (e.target === exportModal) exportModal.classList.remove("open");
+      });
+
+      [expTitle, expSubtitle, expTheme, expGrid].forEach((el) => {
+        el.addEventListener("input", updateExportPreview);
+        el.addEventListener("change", updateExportPreview);
+      });
+
+      dlSvgBtn.addEventListener("click", () => {
+        const svg = buildA2Svg(getExportOptions());
+        downloadBlob(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }), "kozossegi-pixel-mozaik-A2.svg");
+        showToast("A2 nyomtatási SVG letöltve (594 × 420 mm)");
+      });
+
+      dlPngA2Btn.addEventListener("click", () => {
+        dlPngA2Btn.disabled = true;
+        dlPngA2Btn.textContent = "A2 300 DPI PNG készítése…";
+        setTimeout(() => {
+          const big = document.createElement("canvas");
+          big.width = 7016;
+          big.height = 4961;
+          renderA2PosterToCanvas(big, getExportOptions());
+          big.toBlob((blob) => {
+            if (blob) downloadBlob(blob, "kozossegi-pixel-mozaik-A2-300dpi.png");
+            dlPngA2Btn.disabled = false;
+            dlPngA2Btn.textContent = "⬇️ A2 300 DPI PNG letöltése (7016 × 4961 px)";
+            showToast("A2 300 DPI PNG letöltve!");
+          }, "image/png");
+        }, 40);
+      });
+
+      dlPngRawBtn.addEventListener("click", () => {
+        const raw = document.createElement("canvas");
+        const scale = 10;
+        raw.width = CFG.COLS * S * scale;
+        raw.height = CFG.ROWS * S * scale;
+        const rctx = raw.getContext("2d");
+        rctx.fillStyle = "#ffffff";
+        rctx.fillRect(0, 0, raw.width, raw.height);
+        tiles.forEach((t) => {
+          API.drawTileToContext(rctx, t.pixels, (t.col - 1) * S * scale, (t.row - 1) * S * scale, scale, "#ffffff");
+        });
+        raw.toBlob((blob) => {
+          if (blob) downloadBlob(blob, "kozossegi-pixel-mozaik-nyers-2240x1440.png");
+          showToast("Nyers mozaik PNG letöltve");
+        }, "image/png");
+      });
+
+      // ---- PIN Belépés ----
+      async function unlockWithPin(pin) {
+        pinError.style.display = "none";
+        pinSubmitBtn.disabled = true;
+        pinSubmitBtn.textContent = "PIN ellenőrzése…";
+        try {
+          const res = await API.teacherGetBoard(pin);
+          if (!res.ok) {
+            pinError.textContent = res.error || "Hibás tanári PIN-kód.";
+            pinError.style.display = "block";
+            return;
+          }
+          teacherPin = pin;
+          tiles = res.tiles;
+          sessionStorage.setItem("pixel_mural_teacher_pin", pin);
+          pinScreen.style.display = "none";
+          dashboard.style.display = "flex";
+          renderStats();
+          renderGrid();
+          lastUpdatedLabel.textContent = "Frissítve: " + new Date().toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+          if (pollTimer) clearInterval(pollTimer);
+          pollTimer = setInterval(() => {
+            if (autoRefreshToggle.checked && document.visibilityState === "visible") {
+              fetchBoard(true);
+            }
+          }, 10000);
+        } catch (err) {
+          pinError.textContent = "Nem sikerült csatlakozni a szerverhez. Ellenőrizd az API_URL beállítást a config.js fájlban!";
+          pinError.style.display = "block";
+        } finally {
+          pinSubmitBtn.disabled = false;
+          pinSubmitBtn.textContent = "Tanári felület megnyitása →";
+        }
+      }
+
+      pinForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        unlockWithPin(pinInput.value.trim());
+      });
+
+      const savedPin = sessionStorage.getItem("pixel_mural_teacher_pin");
+      if (savedPin) {
+        unlockWithPin(savedPin);
+      }
+    })();
+  </script>
+</body>
+</html>

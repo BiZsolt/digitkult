@@ -1,0 +1,1604 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pixel Art Stúdió — Diák szerkesztő</title>
+  <script src="config.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #273549;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-strong: #0284c7;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 20% 0%, #1e293b 0%, #0f172a 65%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    button, input { font-family: inherit; }
+
+    .demo-banner {
+      background: #422006;
+      color: #fde68a;
+      border-bottom: 1px solid #854d0e;
+      padding: 7px 16px;
+      font-size: 13px;
+      text-align: center;
+      display: none;
+    }
+    .demo-banner strong { color: #fef08a; }
+
+    /* ---- BELÉPÉS ---- */
+    #loginScreen {
+      min-height: calc(100vh - 40px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 450px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 36px 32px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      text-align: center;
+    }
+
+    .pixel-logo {
+      display: inline-grid;
+      grid-template-columns: repeat(4, 12px);
+      gap: 3px;
+      margin-bottom: 16px;
+      padding: 10px;
+      background: #0f172a;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+    .pixel-logo span {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      display: block;
+    }
+
+    .login-card h1 {
+      margin: 0 0 8px;
+      font-size: 25px;
+      letter-spacing: -0.02em;
+    }
+    .login-card p {
+      margin: 0 0 22px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    .code-input {
+      width: 100%;
+      padding: 16px 18px;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.24em;
+      text-align: center;
+      text-transform: uppercase;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: #0f172a;
+      color: var(--text);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .code-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.2);
+    }
+
+    .btn-primary {
+      width: 100%;
+      margin-top: 16px;
+      padding: 14px 20px;
+      font-size: 16px;
+      font-weight: 700;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      color: white;
+      cursor: pointer;
+      transition: transform 0.1s, filter 0.15s;
+    }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn-primary:active:not(:disabled) { transform: translateY(1px); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .login-error {
+      margin-top: 14px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      font-size: 14px;
+      display: none;
+    }
+
+    .login-hint {
+      margin-top: 20px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    /* ---- SZERKESZTŐ ---- */
+    #editorScreen {
+      display: none;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 20px;
+      background: rgba(15, 23, 42, 0.9);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .topbar-left, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .tile-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .tile-badge .pos {
+      color: var(--muted);
+      font-weight: 500;
+      font-size: 13px;
+    }
+
+    .status-pill {
+      font-size: 13px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--muted);
+    }
+    .status-pill.saved { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+    .status-pill.unsaved { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .status-pill.saving { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
+    .status-pill.locked { background: rgba(59, 130, 246, 0.25); color: #93c5fd; }
+    .status-pill.error { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+
+    .btn {
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.12s, border-color 0.12s, transform 0.08s;
+    }
+    .btn:hover:not(:disabled) { background: var(--surface-2); border-color: #475569; }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-save {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      border-color: #16a34a;
+      color: white;
+      padding: 8px 18px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .btn-save:hover:not(:disabled) { background: linear-gradient(135deg, #4ade80, #16a34a); border-color: #22c55e; }
+
+    .btn-danger {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+    .btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.18); border-color: #ef4444; }
+
+    .locked-banner {
+      display: none;
+      background: rgba(37, 99, 235, 0.22);
+      border-bottom: 1px solid rgba(59, 130, 246, 0.45);
+      color: #bfdbfe;
+      text-align: center;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    /* 3 oszlopos munkafelület */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 220px minmax(320px, 1fr) 316px;
+      gap: 18px;
+      padding: 16px 20px;
+      max-width: 1380px;
+      width: 100%;
+      margin: 0 auto;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+
+    .panel-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 0 0 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .mini-btn {
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+    .mini-btn:hover { background: var(--surface-2); color: #ffffff; }
+    .mini-btn.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--accent);
+      color: #e0f2fe;
+    }
+
+    /* Eszközök */
+    .tool-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .tool-btn {
+      padding: 10px 6px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.12s;
+    }
+    .tool-btn .icon { font-size: 19px; line-height: 1; }
+    .tool-btn .key { font-size: 10px; color: var(--muted); }
+    .tool-btn:hover:not(:disabled) { border-color: #64748b; background: #172338; }
+    .tool-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+      color: #e0f2fe;
+    }
+
+    .action-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .action-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .toggle-row input { accent-color: var(--accent); width: 16px; height: 16px; cursor: pointer; }
+
+    /* Középső vászon */
+    .canvas-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .canvas-frame {
+      position: relative;
+      padding: 12px;
+      background: #0b1120;
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+    }
+
+    #pixelCanvas {
+      display: block;
+      width: min(504px, calc(100vw - 60px), calc(100vh - 200px));
+      height: min(504px, calc(100vw - 60px), calc(100vh - 200px));
+      image-rendering: pixelated;
+      cursor: crosshair;
+      touch-action: none;
+      border-radius: 4px;
+    }
+
+    .canvas-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      max-width: 528px;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 0 4px;
+      gap: 8px;
+    }
+
+    /* Jobb panel: 3×3 Szomszédság (kicsinyített együttműködési nézet) + 32 színű paletta */
+    .neighborhood-box {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #neighborhoodCanvas {
+      width: 192px;
+      height: 192px;
+      image-rendering: pixelated;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      display: block;
+    }
+
+    .neighborhood-caption {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.35;
+    }
+
+    .active-color-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 10px;
+    }
+    .active-swatch {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      border: 2px solid rgba(255, 255, 255, 0.55);
+      flex-shrink: 0;
+    }
+    .active-color-name {
+      font-weight: 700;
+      font-size: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .active-color-label {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Kompakt 8 × 4 paletta, hogy a 3×3 nézet és mind a 32 szín kiférjen görgetés nélkül */
+    .palette-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 6px;
+    }
+    .swatch {
+      aspect-ratio: 1;
+      border-radius: 7px;
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      cursor: pointer;
+      transition: transform 0.08s, box-shadow 0.12s, border-color 0.12s;
+      position: relative;
+    }
+    .swatch:hover { transform: scale(1.12); z-index: 2; }
+    .swatch.selected {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2.5px var(--accent), 0 4px 10px rgba(0, 0, 0, 0.5);
+      transform: scale(1.08);
+      z-index: 3;
+    }
+
+    .tips-box {
+      margin-top: 12px;
+      padding: 9px 11px;
+      background: rgba(15, 23, 42, 0.65);
+      border-radius: 10px;
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .tips-box strong { color: #cbd5e1; }
+
+    /* Teljes mozaik ablak */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      max-width: 960px;
+      width: 100%;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .modal-header h2 { margin: 0; font-size: 18px; }
+
+    .mural-wrap {
+      background: #0b1120;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      justify-content: center;
+      border: 1px solid var(--border);
+    }
+    #muralCanvas {
+      width: 100%;
+      max-width: 896px;
+      aspect-ratio: 14 / 9;
+      image-rendering: pixelated;
+      background: #ffffff;
+      border-radius: 4px;
+    }
+    .modal-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    @media (max-width: 1080px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        justify-items: center;
+      }
+      .panel { width: 100%; max-width: 540px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="demoBanner" class="demo-banner">
+    <strong>Helyi Demó Mód</strong> — Helyi próbaüzem ebben a böngészőben. Próbáld a <strong>DEMO1</strong> – <strong>DEMO126</strong> kódokat! Éles használathoz másold be a Google Apps Script URL-t a <code>config.js</code> fájlba.
+  </div>
+
+  <!-- BELÉPŐ KÉPERNYŐ -->
+  <main id="loginScreen">
+    <div class="login-card">
+      <div class="pixel-logo" aria-hidden="true">
+        <span style="background:#f03a47"></span>
+        <span style="background:#ffc83d"></span>
+        <span style="background:#5cc94b"></span>
+        <span style="background:#38a3f1"></span>
+        <span style="background:#ff9e2c"></span>
+        <span style="background:#fff066"></span>
+        <span style="background:#1eb8b8"></span>
+        <span style="background:#9b64f7"></span>
+        <span style="background:#ff7a8a"></span>
+        <span style="background:#c5e84a"></span>
+        <span style="background:#245ce0"></span>
+        <span style="background:#e047b0"></span>
+        <span style="background:#ffe0c2"></span>
+        <span style="background:#73e8d4"></span>
+        <span style="background:#d2b8ff"></span>
+        <span style="background:#ffaed8"></span>
+      </div>
+      <h1 id="projectTitleHeading">Közösségi Pixel Art Mozaik</h1>
+      <p id="loginSubtitle">Add meg a tanártól kapott csempekódot, hogy megnyisd a saját 16×16-os négyzetetedet a közös képen.</p>
+
+      <form id="loginForm" autocomplete="off">
+        <input
+          id="codeInput"
+          class="code-input"
+          type="text"
+          maxlength="10"
+          placeholder="pl. Z37K8"
+          spellcheck="false"
+          autofocus
+          required
+        />
+        <button id="loginBtn" class="btn-primary" type="submit">Csempe megnyitása →</button>
+      </form>
+
+      <div id="loginError" class="login-error"></div>
+      <div id="loginHint" class="login-hint">
+        Szeretnél közös képet rajzolni egy barátoddal? Kérjetek egymás melletti csempeszámokat a tanártól!
+      </div>
+    </div>
+  </main>
+
+  <!-- SZERKESZTŐ KÉPERNYŐ -->
+  <section id="editorScreen">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="tile-badge">
+          <span id="tileLabel">Csempe #—</span>
+          <span id="tilePos" class="pos">(—. sor, —. oszlop)</span>
+        </div>
+        <span id="statusPill" class="status-pill">Kész</span>
+      </div>
+
+      <div class="topbar-right">
+        <button id="viewMuralBtn" class="btn" type="button">🖼️ Teljes mozaik</button>
+        <button id="saveBtn" class="btn btn-save" type="button">💾 Mentés</button>
+        <button id="logoutBtn" class="btn" type="button">↪ Diák váltása</button>
+      </div>
+    </header>
+
+    <div id="lockedBanner" class="locked-banner">
+      🔒 Ezt a csempét a tanár zárolta. Megtekintheted az alkotásodat, de már nem módosíthatod.
+    </div>
+
+    <div class="workspace">
+      <!-- BAL PANEL: ESZKÖZÖK -->
+      <aside class="panel">
+        <h2 class="panel-title">Rajzeszközök</h2>
+        <div class="tool-grid">
+          <button class="tool-btn active" data-tool="pencil" type="button">
+            <span class="icon">✏️</span>
+            <span>Ceruza</span>
+            <span class="key">P</span>
+          </button>
+          <button class="tool-btn" data-tool="eraser" type="button">
+            <span class="icon">🧽</span>
+            <span>Radír</span>
+            <span class="key">E / Jobb klikk</span>
+          </button>
+          <button class="tool-btn" data-tool="bucket" type="button">
+            <span class="icon">🪣</span>
+            <span>Kitöltés</span>
+            <span class="key">F</span>
+          </button>
+          <button class="tool-btn" data-tool="picker" type="button">
+            <span class="icon">💧</span>
+            <span>Színválasztó</span>
+            <span class="key">I</span>
+          </button>
+        </div>
+
+        <h2 class="panel-title">Műveletek</h2>
+        <div class="action-stack" style="margin-bottom: 14px;">
+          <div class="action-row">
+            <button id="undoBtn" class="btn" type="button" disabled>↶ Vissza</button>
+            <button id="redoBtn" class="btn" type="button" disabled>↷ Újra</button>
+          </div>
+          <div class="action-row">
+            <button id="flipHBtn" class="btn" type="button" title="Vízszintes tükrözés">⇄ Tükröz V</button>
+            <button id="flipVBtn" class="btn" type="button" title="Függőleges tükrözés">⇅ Tükröz F</button>
+          </div>
+          <button id="clearBtn" class="btn btn-danger" type="button">🗑️ Csempe törlése</button>
+        </div>
+
+        <h2 class="panel-title">Nézet segédek</h2>
+        <div class="action-stack">
+          <label class="toggle-row">
+            <span>Pixelrács mutatása</span>
+            <input id="gridToggle" type="checkbox" checked />
+          </label>
+          <label class="toggle-row" title="A vászon szélén halványan mutatja a szomszédos csempék csatlakozó pixeleit">
+            <span>Szomszéd szélek</span>
+            <input id="neighborToggle" type="checkbox" checked />
+          </label>
+          <button id="refreshNeighborsBtn" class="btn" type="button" style="justify-content:center; font-size:12px;">
+            ↻ Szomszédok frissítése
+          </button>
+        </div>
+      </aside>
+
+      <!-- KÖZÉP: 16×16 RAJZOLÓ VÁSZON -->
+      <div class="canvas-stage">
+        <div class="canvas-frame">
+          <canvas id="pixelCanvas" width="540" height="540"></canvas>
+        </div>
+        <div class="canvas-footer">
+          <span id="coordReadout">Vidd az egeret a vászonra a rajzoláshoz (16 × 16 pixel)</span>
+          <span id="neighborNote">Külső keret = szomszédok széle</span>
+        </div>
+      </div>
+
+      <!-- JOBB PANEL: 3×3 SZOMSZÉDSÁG + 32 SZÍNŰ PALETTA -->
+      <aside class="panel">
+        <h2 class="panel-title">
+          <span>3×3 Szomszédság (élő nézet)</span>
+          <span style="display:flex; gap:4px;">
+            <button id="toggleNbNumsBtn" class="mini-btn" type="button" title="Szomszéd csempeszámok mutatása">#</button>
+            <button id="miniRefreshNbBtn" class="mini-btn" type="button" title="Szomszédok frissítése most">↻</button>
+          </span>
+        </h2>
+
+        <div class="neighborhood-box">
+          <canvas id="neighborhoodCanvas" width="192" height="192"></canvas>
+          <div class="neighborhood-caption">
+            Középen a te csempéd látható élőben, körülötte a <strong>8 szomszédos csempe</strong>. Automatikusan frissül!
+          </div>
+        </div>
+
+        <div class="active-color-bar">
+          <span id="activeSwatch" class="active-swatch"></span>
+          <div style="min-width:0;">
+            <div class="active-color-label">Kiválasztott szín</div>
+            <div id="activeColorName" class="active-color-name">Fekete</div>
+          </div>
+        </div>
+
+        <h2 class="panel-title">32 színű paletta</h2>
+        <div id="paletteGrid" class="palette-grid"></div>
+
+        <div class="tips-box">
+          <strong>Gyors tippek:</strong><br />
+          • Húzással folyamatosan rajzolhatsz, <strong>jobb klikkel</strong> radírozhatsz.<br />
+          • <strong>Ctrl+Z / Ctrl+Y</strong>: visszavonás / újra.<br />
+          • <strong>Ctrl+S</strong>: mentés (automatikusan is ment).
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- TELJES MOZAIK ELŐNÉZET -->
+  <div id="muralModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Teljes közösségi mozaik (a te csempéd aranyszínnel kiemelve)</h2>
+        <button id="closeMuralBtn" class="btn" type="button">✕ Bezárás</button>
+      </div>
+      <div class="mural-wrap">
+        <canvas id="muralCanvas" width="896" height="576"></canvas>
+      </div>
+      <div class="modal-foot">
+        <span id="muralStats">Élő mozaik betöltése…</span>
+        <button id="refreshMuralBtn" class="btn" type="button">↻ Frissítés</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const CFG = window.PIXEL_MURAL_CONFIG;
+      const API = window.PIXEL_MURAL_API;
+      const S = CFG.TILE_SIZE; // 16
+
+      const demoBanner = document.getElementById("demoBanner");
+      const loginScreen = document.getElementById("loginScreen");
+      const editorScreen = document.getElementById("editorScreen");
+      const loginForm = document.getElementById("loginForm");
+      const codeInput = document.getElementById("codeInput");
+      const loginBtn = document.getElementById("loginBtn");
+      const loginError = document.getElementById("loginError");
+      const loginHint = document.getElementById("loginHint");
+
+      const tileLabel = document.getElementById("tileLabel");
+      const tilePos = document.getElementById("tilePos");
+      const statusPill = document.getElementById("statusPill");
+      const lockedBanner = document.getElementById("lockedBanner");
+      const saveBtn = document.getElementById("saveBtn");
+      const logoutBtn = document.getElementById("logoutBtn");
+      const viewMuralBtn = document.getElementById("viewMuralBtn");
+
+      const canvas = document.getElementById("pixelCanvas");
+      const ctx = canvas.getContext("2d");
+      const neighborhoodCanvas = document.getElementById("neighborhoodCanvas");
+      const nbCtx = neighborhoodCanvas.getContext("2d");
+      const toggleNbNumsBtn = document.getElementById("toggleNbNumsBtn");
+      const miniRefreshNbBtn = document.getElementById("miniRefreshNbBtn");
+      const coordReadout = document.getElementById("coordReadout");
+      const neighborNote = document.getElementById("neighborNote");
+
+      const paletteGrid = document.getElementById("paletteGrid");
+      const activeSwatch = document.getElementById("activeSwatch");
+      const activeColorName = document.getElementById("activeColorName");
+
+      const undoBtn = document.getElementById("undoBtn");
+      const redoBtn = document.getElementById("redoBtn");
+      const flipHBtn = document.getElementById("flipHBtn");
+      const flipVBtn = document.getElementById("flipVBtn");
+      const clearBtn = document.getElementById("clearBtn");
+      const gridToggle = document.getElementById("gridToggle");
+      const neighborToggle = document.getElementById("neighborToggle");
+      const refreshNeighborsBtn = document.getElementById("refreshNeighborsBtn");
+
+      const muralModal = document.getElementById("muralModal");
+      const muralCanvas = document.getElementById("muralCanvas");
+      const muralCtx = muralCanvas.getContext("2d");
+      const muralStats = document.getElementById("muralStats");
+      const closeMuralBtn = document.getElementById("closeMuralBtn");
+      const refreshMuralBtn = document.getElementById("refreshMuralBtn");
+
+      document.getElementById("projectTitleHeading").textContent = CFG.PROJECT_TITLE;
+      if (API.isDemoMode) {
+        demoBanner.style.display = "block";
+        codeInput.placeholder = "pl. DEMO47";
+        loginHint.textContent = "Demó mód aktív: próbáld a DEMO1 – DEMO126 kódokat!";
+      }
+
+      // Szerkesztő állapota
+      let currentCode = "";
+      let currentTile = null;
+      let neighborTiles = { tl: null, t: null, tr: null, l: null, r: null, bl: null, b: null, br: null };
+      let pixels = new Array(S * S).fill(".");
+      let selectedColor = "4"; // Fekete alapértelmezett
+      let tool = "pencil";
+      let showGrid = true;
+      let showNeighbors = true;
+      let showNbNumbers = false;
+      let isLocked = false;
+      let dirty = false;
+      let isSaving = false;
+      let autoSaveTimer = null;
+      let neighborPollTimer = null;
+
+      // Visszavonás / Újra
+      let history = [];
+      let historyIndex = -1;
+      const MAX_HISTORY = 60;
+
+      // Rajzolás állapota
+      let isDrawing = false;
+      let drawMode = "paint";
+      let lastCell = null;
+      let hoverCell = null;
+      let strokeChanged = false;
+
+      // 32 színű paletta
+      function buildPalette() {
+        paletteGrid.innerHTML = "";
+        CFG.PALETTE.forEach((c) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "swatch" + (c.ch === selectedColor ? " selected" : "");
+          btn.style.background = c.hex;
+          btn.title = c.name;
+          btn.dataset.ch = c.ch;
+          btn.addEventListener("click", () => selectColor(c.ch));
+          paletteGrid.appendChild(btn);
+        });
+        updateActiveColorUI();
+      }
+
+      function selectColor(ch) {
+        selectedColor = ch;
+        if (tool === "eraser" || tool === "picker") {
+          setTool("pencil");
+        }
+        updateActiveColorUI();
+      }
+
+      function updateActiveColorUI() {
+        const entry = CFG.PALETTE.find((c) => c.ch === selectedColor) || CFG.PALETTE[4];
+        activeSwatch.style.background = entry.hex;
+        activeColorName.textContent = entry.name;
+        paletteGrid.querySelectorAll(".swatch").forEach((el) => {
+          el.classList.toggle("selected", el.dataset.ch === selectedColor);
+        });
+      }
+
+      function setTool(next) {
+        tool = next;
+        document.querySelectorAll(".tool-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.tool === next);
+        });
+      }
+
+      document.querySelectorAll(".tool-btn").forEach((btn) => {
+        btn.addEventListener("click", () => setTool(btn.dataset.tool));
+      });
+
+      function setStatus(text, cls) {
+        statusPill.textContent = text;
+        statusPill.className = "status-pill" + (cls ? " " + cls : "");
+      }
+
+      function pushHistory() {
+        const snap = pixels.join("");
+        if (history[historyIndex] === snap) return;
+        history = history.slice(0, historyIndex + 1);
+        history.push(snap);
+        if (history.length > MAX_HISTORY) history.shift();
+        historyIndex = history.length - 1;
+        updateHistoryButtons();
+      }
+
+      function updateHistoryButtons() {
+        undoBtn.disabled = isLocked || historyIndex <= 0;
+        redoBtn.disabled = isLocked || historyIndex >= history.length - 1;
+      }
+
+      function undo() {
+        if (isLocked || historyIndex <= 0) return;
+        historyIndex--;
+        pixels = history[historyIndex].split("");
+        markDirty();
+        renderAll();
+        updateHistoryButtons();
+      }
+
+      function redo() {
+        if (isLocked || historyIndex >= history.length - 1) return;
+        historyIndex++;
+        pixels = history[historyIndex].split("");
+        markDirty();
+        renderAll();
+        updateHistoryButtons();
+      }
+
+      function markDirty() {
+        dirty = true;
+        setStatus("Nem mentett módosítás", "unsaved");
+        if (autoSaveTimer) clearTimeout(autoSaveTimer);
+        autoSaveTimer = setTimeout(() => {
+          if (dirty && !isLocked && !isSaving) saveTile(true);
+        }, 12000);
+      }
+
+      // ---- 1px szélek kinyerése a 8 szomszédból ----
+      function getEdgeStringsFromNeighborTiles() {
+        const nb = neighborTiles || {};
+        const top = nb.t ? API.sanitizePixels(nb.t.pixels).slice((S - 1) * S, S * S) : null;
+        const bottom = nb.b ? API.sanitizePixels(nb.b.pixels).slice(0, S) : null;
+        let left = null;
+        if (nb.l) {
+          const p = API.sanitizePixels(nb.l.pixels);
+          left = "";
+          for (let y = 0; y < S; y++) left += p[y * S + (S - 1)];
+        }
+        let right = null;
+        if (nb.r) {
+          const p = API.sanitizePixels(nb.r.pixels);
+          right = "";
+          for (let y = 0; y < S; y++) right += p[y * S];
+        }
+        const tlCorner = nb.tl ? API.sanitizePixels(nb.tl.pixels)[S * S - 1] : null;
+        const trCorner = nb.tr ? API.sanitizePixels(nb.tr.pixels)[(S - 1) * S] : null;
+        const blCorner = nb.bl ? API.sanitizePixels(nb.bl.pixels)[S - 1] : null;
+        const brCorner = nb.br ? API.sanitizePixels(nb.br.pixels)[0] : null;
+        return { top, bottom, left, right, tlCorner, trCorner, blCorner, brCorner };
+      }
+
+      // ---- Fő 16×16 rajzoló vászon kirajzolása ----
+      function getGridMetrics() {
+        const cells = showNeighbors ? S + 2 : S;
+        const cellSize = canvas.width / cells;
+        const offset = showNeighbors ? 1 : 0;
+        return { cells, cellSize, offset };
+      }
+
+      function drawCornerPixel(ch, gx, gy, cellSize) {
+        if (ch === null) {
+          ctx.fillStyle = "#111827";
+        } else {
+          ctx.fillStyle = API.CHAR_TO_HEX[ch] || "#f8fafc";
+        }
+        ctx.fillRect(gx * cellSize, gy * cellSize, cellSize + 0.4, cellSize + 0.4);
+      }
+
+      function renderCanvas() {
+        const { cells, cellSize, offset } = getGridMetrics();
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = "#0b1120";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        if (showNeighbors) {
+          const edges = getEdgeStringsFromNeighborTiles();
+          drawNeighborStrip(edges.top, 1, 0, true, cellSize);
+          drawNeighborStrip(edges.bottom, 1, S + 1, true, cellSize);
+          drawNeighborStrip(edges.left, 0, 1, false, cellSize);
+          drawNeighborStrip(edges.right, S + 1, 1, false, cellSize);
+
+          drawCornerPixel(edges.tlCorner, 0, 0, cellSize);
+          drawCornerPixel(edges.trCorner, S + 1, 0, cellSize);
+          drawCornerPixel(edges.blCorner, 0, S + 1, cellSize);
+          drawCornerPixel(edges.brCorner, S + 1, S + 1, cellSize);
+
+          // Szomszéd gyűrű enyhe sötétítése, hogy a saját 16×16 terület egyértelmű legyen
+          ctx.fillStyle = "rgba(15, 23, 42, 0.34)";
+          ctx.fillRect(0, 0, canvas.width, cellSize);
+          ctx.fillRect(0, (S + 1) * cellSize, canvas.width, cellSize);
+          ctx.fillRect(0, cellSize, cellSize, S * cellSize);
+          ctx.fillRect((S + 1) * cellSize, cellSize, cellSize, S * cellSize);
+        }
+
+        // Saját 16×16 csempe
+        for (let y = 0; y < S; y++) {
+          for (let x = 0; x < S; x++) {
+            const px = (x + offset) * cellSize;
+            const py = (y + offset) * cellSize;
+            const ch = pixels[y * S + x];
+            const hex = API.CHAR_TO_HEX[ch];
+
+            if (hex) {
+              ctx.fillStyle = hex;
+              ctx.fillRect(px, py, cellSize + 0.4, cellSize + 0.4);
+            } else {
+              ctx.fillStyle = (x + y) % 2 === 0 ? "#ffffff" : "#eef2f6";
+              ctx.fillRect(px, py, cellSize + 0.4, cellSize + 0.4);
+            }
+          }
+        }
+
+        // Pixelrács
+        if (showGrid) {
+          ctx.strokeStyle = "rgba(15, 23, 42, 0.14)";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          for (let i = 0; i <= S; i++) {
+            const p = Math.round((i + offset) * cellSize) + 0.5;
+            ctx.moveTo(p, offset * cellSize);
+            ctx.lineTo(p, (offset + S) * cellSize);
+            ctx.moveTo(offset * cellSize, p);
+            ctx.lineTo((offset + S) * cellSize, p);
+          }
+          ctx.stroke();
+
+          // Finom középvonal a szimmetriához
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
+          ctx.lineWidth = 1.5;
+          const mid = Math.round((8 + offset) * cellSize) + 0.5;
+          ctx.beginPath();
+          ctx.moveTo(mid, offset * cellSize);
+          ctx.lineTo(mid, (offset + S) * cellSize);
+          ctx.moveTo(offset * cellSize, mid);
+          ctx.lineTo((offset + S) * cellSize, mid);
+          ctx.stroke();
+        }
+
+        if (showNeighbors) {
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(
+            offset * cellSize + 1,
+            offset * cellSize + 1,
+            S * cellSize - 2,
+            S * cellSize - 2
+          );
+        }
+
+        // Egérmutató kiemelés
+        if (hoverCell && !isLocked) {
+          const hx = (hoverCell.x + offset) * cellSize;
+          const hy = (hoverCell.y + offset) * cellSize;
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 3;
+          ctx.strokeRect(hx + 1.5, hy + 1.5, cellSize - 3, cellSize - 3);
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(hx + 2, hy + 2, cellSize - 4, cellSize - 4);
+        }
+      }
+
+      function drawNeighborStrip(edgeStr, startCol, startRow, horizontal, cellSize) {
+        if (!edgeStr) {
+          ctx.fillStyle = "#111827";
+          if (horizontal) {
+            ctx.fillRect(startCol * cellSize, startRow * cellSize, S * cellSize, cellSize);
+          } else {
+            ctx.fillRect(startCol * cellSize, startRow * cellSize, cellSize, S * cellSize);
+          }
+          return;
+        }
+        for (let i = 0; i < S; i++) {
+          const ch = edgeStr[i] || ".";
+          const hex = API.CHAR_TO_HEX[ch] || "#f8fafc";
+          const gx = horizontal ? startCol + i : startCol;
+          const gy = horizontal ? startRow : startRow + i;
+          ctx.fillStyle = hex;
+          ctx.fillRect(gx * cellSize, gy * cellSize, cellSize + 0.4, cellSize + 0.4);
+        }
+      }
+
+      // ---- Kicsinyített 3×3 szomszédsági nézet (saját + 8 szomszédos csempe) ----
+      function renderNeighborhood() {
+        const scale = 4; // 3 × 16 × 4 = 192 px
+        const tilePx = S * scale; // 64 px / csempe
+        nbCtx.clearRect(0, 0, neighborhoodCanvas.width, neighborhoodCanvas.height);
+
+        const nb = neighborTiles || {};
+        const layout = [
+          [nb.tl, nb.t, nb.tr],
+          [nb.l, { n: currentTile ? currentTile.n : 0, pixels: pixels.join(""), isSelf: true }, nb.r],
+          [nb.bl, nb.b, nb.br]
+        ];
+
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 3; c++) {
+            const ox = c * tilePx;
+            const oy = r * tilePx;
+            const item = layout[r][c];
+
+            if (!item) {
+              // A mozaik külső széle (nincs ott csempe)
+              nbCtx.fillStyle = "#111827";
+              nbCtx.fillRect(ox, oy, tilePx, tilePx);
+              nbCtx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+              nbCtx.lineWidth = 1;
+              nbCtx.beginPath();
+              for (let d = -tilePx; d < tilePx * 2; d += 12) {
+                nbCtx.moveTo(ox + Math.max(0, d), oy + Math.max(0, -d));
+                nbCtx.lineTo(ox + Math.min(tilePx, d + tilePx), oy + Math.min(tilePx, tilePx - d));
+              }
+              nbCtx.stroke();
+            } else {
+              API.drawTileToContext(nbCtx, item.pixels, ox, oy, scale, "#ffffff");
+
+              if (showNbNumbers && item.n) {
+                nbCtx.fillStyle = item.isSelf ? "rgba(2, 132, 199, 0.88)" : "rgba(15, 23, 42, 0.78)";
+                nbCtx.fillRect(ox + 3, oy + 3, 28, 15);
+                nbCtx.fillStyle = "#ffffff";
+                nbCtx.font = "bold 10px system-ui, sans-serif";
+                nbCtx.textAlign = "left";
+                nbCtx.textBaseline = "top";
+                nbCtx.fillText("#" + item.n, ox + 5, oy + 5);
+              }
+            }
+          }
+        }
+
+        // Halvány csempehatárok a 3×3 rácson
+        nbCtx.strokeStyle = "rgba(15, 23, 42, 0.25)";
+        nbCtx.lineWidth = 1;
+        for (let i = 1; i < 3; i++) {
+          const p = i * tilePx + 0.5;
+          nbCtx.beginPath();
+          nbCtx.moveTo(p, 0); nbCtx.lineTo(p, 192);
+          nbCtx.moveTo(0, p); nbCtx.lineTo(192, p);
+          nbCtx.stroke();
+        }
+
+        // Saját középső csempe kiemelése
+        nbCtx.strokeStyle = "#38bdf8";
+        nbCtx.lineWidth = 2;
+        nbCtx.strokeRect(tilePx + 1, tilePx + 1, tilePx - 2, tilePx - 2);
+      }
+
+      function renderAll() {
+        renderCanvas();
+        renderNeighborhood();
+      }
+
+      // ---- Rajzoló segédfüggvények ----
+      function getCellFromPointer(e) {
+        const rect = canvas.getBoundingClientRect();
+        const { cells, offset } = getGridMetrics();
+        const fx = ((e.clientX - rect.left) / rect.width) * cells;
+        const fy = ((e.clientY - rect.top) / rect.height) * cells;
+        const x = Math.floor(fx) - offset;
+        const y = Math.floor(fy) - offset;
+        if (x < 0 || x >= S || y < 0 || y >= S) return null;
+        return { x, y };
+      }
+
+      function paintPixel(x, y, ch) {
+        const idx = y * S + x;
+        if (pixels[idx] !== ch) {
+          pixels[idx] = ch;
+          strokeChanged = true;
+        }
+      }
+
+      function paintLine(x0, y0, x1, y1, ch) {
+        let dx = Math.abs(x1 - x0);
+        let dy = Math.abs(y1 - y0);
+        let sx = x0 < x1 ? 1 : -1;
+        let sy = y0 < y1 ? 1 : -1;
+        let err = dx - dy;
+        while (true) {
+          paintPixel(x0, y0, ch);
+          if (x0 === x1 && y0 === y1) break;
+          const e2 = 2 * err;
+          if (e2 > -dy) { err -= dy; x0 += sx; }
+          if (e2 < dx) { err += dx; y0 += sy; }
+        }
+      }
+
+      function floodFill(startX, startY, fillChar) {
+        const target = pixels[startY * S + startX];
+        if (target === fillChar) return false;
+        const stack = [[startX, startY]];
+        const visited = new Uint8Array(S * S);
+        while (stack.length > 0) {
+          const [x, y] = stack.pop();
+          const idx = y * S + x;
+          if (visited[idx] || pixels[idx] !== target) continue;
+          visited[idx] = 1;
+          pixels[idx] = fillChar;
+          if (x > 0) stack.push([x - 1, y]);
+          if (x < S - 1) stack.push([x + 1, y]);
+          if (y > 0) stack.push([x, y - 1]);
+          if (y < S - 1) stack.push([x, y + 1]);
+        }
+        return true;
+      }
+
+      canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (isLocked) return;
+        const cell = getCellFromPointer(e);
+        if (!cell) return;
+
+        if (e.altKey || tool === "picker") {
+          const picked = pixels[cell.y * S + cell.x];
+          if (picked && picked !== ".") {
+            selectColor(picked);
+          }
+          return;
+        }
+
+        const isRightClick = e.button === 2;
+        if (!isRightClick && tool === "bucket") {
+          if (floodFill(cell.x, cell.y, selectedColor)) {
+            pushHistory();
+            markDirty();
+            renderAll();
+          }
+          return;
+        }
+
+        canvas.setPointerCapture(e.pointerId);
+        isDrawing = true;
+        strokeChanged = false;
+        drawMode = (isRightClick || tool === "eraser") ? "erase" : "paint";
+        lastCell = cell;
+        paintPixel(cell.x, cell.y, drawMode === "erase" ? "." : selectedColor);
+        renderAll();
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        const cell = getCellFromPointer(e);
+        hoverCell = cell;
+        if (cell) {
+          coordReadout.textContent = `Pixel: (${cell.x + 1}, ${cell.y + 1})`;
+        } else {
+          coordReadout.textContent = "Rajzolj a kék kereten belülre (16 × 16 pixel)";
+        }
+
+        if (isDrawing && cell && !isLocked) {
+          const ch = drawMode === "erase" ? "." : selectedColor;
+          if (lastCell) {
+            paintLine(lastCell.x, lastCell.y, cell.x, cell.y, ch);
+          } else {
+            paintPixel(cell.x, cell.y, ch);
+          }
+          lastCell = cell;
+          renderAll();
+        } else {
+          renderCanvas();
+        }
+      });
+
+      function finishStroke() {
+        if (!isDrawing) return;
+        isDrawing = false;
+        lastCell = null;
+        if (strokeChanged) {
+          pushHistory();
+          markDirty();
+        }
+      }
+
+      canvas.addEventListener("pointerup", finishStroke);
+      canvas.addEventListener("pointercancel", finishStroke);
+      canvas.addEventListener("pointerleave", () => {
+        hoverCell = null;
+        renderCanvas();
+      });
+
+      // ---- Gombok ----
+      undoBtn.addEventListener("click", undo);
+      redoBtn.addEventListener("click", redo);
+
+      flipHBtn.addEventListener("click", () => {
+        if (isLocked) return;
+        const next = new Array(S * S);
+        for (let y = 0; y < S; y++) {
+          for (let x = 0; x < S; x++) {
+            next[y * S + (S - 1 - x)] = pixels[y * S + x];
+          }
+        }
+        pixels = next;
+        pushHistory();
+        markDirty();
+        renderAll();
+      });
+
+      flipVBtn.addEventListener("click", () => {
+        if (isLocked) return;
+        const next = new Array(S * S);
+        for (let y = 0; y < S; y++) {
+          for (let x = 0; x < S; x++) {
+            next[(S - 1 - y) * S + x] = pixels[y * S + x];
+          }
+        }
+        pixels = next;
+        pushHistory();
+        markDirty();
+        renderAll();
+      });
+
+      clearBtn.addEventListener("click", () => {
+        if (isLocked) return;
+        if (!confirm("Biztosan törlöd az összes pixelt a csempédről? (A Vissza gombbal később visszaállíthatod.)")) return;
+        pixels = new Array(S * S).fill(".");
+        pushHistory();
+        markDirty();
+        renderAll();
+      });
+
+      gridToggle.addEventListener("change", () => {
+        showGrid = gridToggle.checked;
+        renderCanvas();
+      });
+
+      neighborToggle.addEventListener("change", () => {
+        showNeighbors = neighborToggle.checked;
+        neighborNote.style.visibility = showNeighbors ? "visible" : "hidden";
+        renderCanvas();
+      });
+
+      toggleNbNumsBtn.addEventListener("click", () => {
+        showNbNumbers = !showNbNumbers;
+        toggleNbNumsBtn.classList.toggle("active", showNbNumbers);
+        renderNeighborhood();
+      });
+
+      async function refreshNeighborData(silent) {
+        if (!currentTile) return;
+        if (!silent) {
+          refreshNeighborsBtn.disabled = true;
+          refreshNeighborsBtn.textContent = "Frissítés…";
+        }
+        try {
+          const res = await API.getNeighbors(currentTile.n);
+          if (res && res.ok && res.neighborTiles) {
+            neighborTiles = res.neighborTiles;
+            if (res.tileStatus === "locked") {
+              applyLockedState(true);
+            }
+            renderAll();
+          }
+        } catch (_) {
+        } finally {
+          if (!silent) {
+            refreshNeighborsBtn.disabled = false;
+            refreshNeighborsBtn.textContent = "↻ Szomszédok frissítése";
+          }
+        }
+      }
+
+      refreshNeighborsBtn.addEventListener("click", () => refreshNeighborData(false));
+      miniRefreshNbBtn.addEventListener("click", () => refreshNeighborData(false));
+
+      // ---- Mentés és belépés ----
+      async function saveTile(isAuto) {
+        if (!currentCode || isLocked || isSaving) return;
+        isSaving = true;
+        if (autoSaveTimer) clearTimeout(autoSaveTimer);
+        saveBtn.disabled = true;
+        setStatus(isAuto ? "Automatikus mentés…" : "Mentés…", "saving");
+
+        try {
+          const res = await API.saveTile(currentCode, pixels.join(""));
+          if (!res.ok) {
+            if (res.error && res.error.toLowerCase().includes("zárolt")) {
+              applyLockedState(true);
+            }
+            setStatus(res.error || "Sikertelen mentés", "error");
+            return;
+          }
+          dirty = false;
+          if (res.neighborTiles) neighborTiles = res.neighborTiles;
+          setStatus("Elmentve a mozaikba ✓", "saved");
+          renderAll();
+        } catch (err) {
+          setStatus("Kapcsolati hiba — kattints a Mentésre!", "error");
+        } finally {
+          isSaving = false;
+          saveBtn.disabled = isLocked;
+        }
+      }
+
+      saveBtn.addEventListener("click", () => saveTile(false));
+
+      function applyLockedState(locked) {
+        isLocked = locked;
+        lockedBanner.style.display = locked ? "block" : "none";
+        saveBtn.disabled = locked;
+        flipHBtn.disabled = locked;
+        flipVBtn.disabled = locked;
+        clearBtn.disabled = locked;
+        updateHistoryButtons();
+        if (locked) {
+          setStatus("Zárolva 🔒", "locked");
+        }
+      }
+
+      function startNeighborPolling() {
+        if (neighborPollTimer) clearInterval(neighborPollTimer);
+        neighborPollTimer = setInterval(() => {
+          if (editorScreen.style.display === "flex" && document.visibilityState === "visible") {
+            refreshNeighborData(true);
+          }
+        }, CFG.NEIGHBOR_POLL_MS || 12000);
+      }
+
+      async function openTileWithCode(rawCode) {
+        const cleaned = String(rawCode || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (!cleaned) return;
+
+        loginError.style.display = "none";
+        loginBtn.disabled = true;
+        loginBtn.textContent = "Kód ellenőrzése…";
+
+        try {
+          const res = await API.verifyCode(cleaned);
+          if (!res.ok) {
+            loginError.textContent = res.error || "Érvénytelen kód.";
+            loginError.style.display = "block";
+            return;
+          }
+
+          currentCode = cleaned;
+          currentTile = res.tile;
+          neighborTiles = res.neighborTiles || { tl: null, t: null, tr: null, l: null, r: null, bl: null, b: null, br: null };
+          pixels = API.sanitizePixels(res.tile.pixels).split("");
+          history = [pixels.join("")];
+          historyIndex = 0;
+          dirty = false;
+
+          tileLabel.textContent = `Csempe #${res.tile.n}`;
+          tilePos.textContent = `(${res.tile.row}. sor, ${res.tile.col}. oszlop)`;
+          applyLockedState(res.tile.status === "locked");
+          if (!isLocked) {
+            setStatus(res.tile.status === "saved" ? "Mentett csempe betöltve ✓" : "Rajzolásra kész", "saved");
+          }
+
+          sessionStorage.setItem("pixel_mural_student_code", cleaned);
+          loginScreen.style.display = "none";
+          editorScreen.style.display = "flex";
+          updateHistoryButtons();
+          renderAll();
+          startNeighborPolling();
+        } catch (err) {
+          loginError.textContent = "Nem sikerült csatlakozni a szerverhez. Ellenőrizd az internetkapcsolatot, vagy szólj a tanárnak!";
+          loginError.style.display = "block";
+        } finally {
+          loginBtn.disabled = false;
+          loginBtn.textContent = "Csempe megnyitása →";
+        }
+      }
+
+      loginForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        openTileWithCode(codeInput.value);
+      });
+
+      logoutBtn.addEventListener("click", async () => {
+        if (dirty && !isLocked) {
+          const saveFirst = confirm("Vannak még nem mentett pixeleid! Kattints az OK gombra a mentéshez és kilépéshez, vagy a Mégse gombra, ha még maradnál.");
+          if (!saveFirst) return;
+          await saveTile(false);
+        }
+        if (neighborPollTimer) clearInterval(neighborPollTimer);
+        sessionStorage.removeItem("pixel_mural_student_code");
+        currentCode = "";
+        currentTile = null;
+        codeInput.value = "";
+        editorScreen.style.display = "none";
+        loginScreen.style.display = "flex";
+        codeInput.focus();
+      });
+
+      // ---- Teljes mozaik ablak ----
+      async function loadFullMuralModal() {
+        muralStats.textContent = "Élő közösségi mozaik betöltése…";
+        try {
+          const res = await API.getBoard();
+          if (!res.ok) throw new Error(res.error || "Betöltési hiba");
+
+          const scale = 4;
+          muralCanvas.width = CFG.COLS * S * scale;
+          muralCanvas.height = CFG.ROWS * S * scale;
+          muralCtx.fillStyle = "#ffffff";
+          muralCtx.fillRect(0, 0, muralCanvas.width, muralCanvas.height);
+
+          let savedCount = 0;
+          res.tiles.forEach((t) => {
+            const ox = (t.col - 1) * S * scale;
+            const oy = (t.row - 1) * S * scale;
+            const pxStr = (currentTile && t.n === currentTile.n) ? pixels.join("") : t.pixels;
+            if (t.status === "saved" || t.status === "locked") savedCount++;
+            API.drawTileToContext(muralCtx, pxStr, ox, oy, scale, "#ffffff");
+          });
+
+          muralCtx.strokeStyle = "rgba(15, 23, 42, 0.12)";
+          muralCtx.lineWidth = 1;
+          for (let c = 1; c < CFG.COLS; c++) {
+            const x = c * S * scale + 0.5;
+            muralCtx.beginPath(); muralCtx.moveTo(x, 0); muralCtx.lineTo(x, muralCanvas.height); muralCtx.stroke();
+          }
+          for (let r = 1; r < CFG.ROWS; r++) {
+            const y = r * S * scale + 0.5;
+            muralCtx.beginPath(); muralCtx.moveTo(0, y); muralCtx.lineTo(muralCanvas.width, y); muralCtx.stroke();
+          }
+
+          if (currentTile) {
+            const hx = (currentTile.col - 1) * S * scale;
+            const hy = (currentTile.row - 1) * S * scale;
+            muralCtx.strokeStyle = "#f59e0b";
+            muralCtx.lineWidth = 4;
+            muralCtx.strokeRect(hx + 2, hy + 2, S * scale - 4, S * scale - 4);
+          }
+
+          muralStats.textContent = `${savedCount} / ${CFG.TOTAL_TILES} csempe elkészült • A te #${currentTile ? currentTile.n : "—"} csempéd arany kerettel látható`;
+        } catch (err) {
+          muralStats.textContent = "A teljes mozaik most nem tölthető be.";
+        }
+      }
+
+      viewMuralBtn.addEventListener("click", () => {
+        muralModal.classList.add("open");
+        loadFullMuralModal();
+      });
+      closeMuralBtn.addEventListener("click", () => muralModal.classList.remove("open"));
+      refreshMuralBtn.addEventListener("click", loadFullMuralModal);
+      muralModal.addEventListener("click", (e) => {
+        if (e.target === muralModal) muralModal.classList.remove("open");
+      });
+
+      // Helyi Demó Módban azonnali szomszéd-frissítés másik fül mentésekor
+      window.addEventListener("storage", () => {
+        if (API.isDemoMode && currentTile) refreshNeighborData(true);
+      });
+
+      // Billentyűparancsok
+      window.addEventListener("keydown", (e) => {
+        if (editorScreen.style.display !== "flex") return;
+        if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+
+        const ctrl = e.ctrlKey || e.metaKey;
+        if (ctrl && e.key.toLowerCase() === "s") {
+          e.preventDefault();
+          saveTile(false);
+          return;
+        }
+        if (ctrl && e.key.toLowerCase() === "z") {
+          e.preventDefault();
+          if (e.shiftKey) redo(); else undo();
+          return;
+        }
+        if (ctrl && e.key.toLowerCase() === "y") {
+          e.preventDefault();
+          redo();
+          return;
+        }
+
+        const k = e.key.toLowerCase();
+        if (k === "p") setTool("pencil");
+        else if (k === "e") setTool("eraser");
+        else if (k === "f") setTool("bucket");
+        else if (k === "i") setTool("picker");
+        else if (k === "g") {
+          gridToggle.checked = !gridToggle.checked;
+          showGrid = gridToggle.checked;
+          renderCanvas();
+        } else if (k === "n") {
+          neighborToggle.checked = !neighborToggle.checked;
+          showNeighbors = neighborToggle.checked;
+          neighborNote.style.visibility = showNeighbors ? "visible" : "hidden";
+          renderCanvas();
+        }
+      });
+
+      window.addEventListener("beforeunload", (e) => {
+        if (dirty && !isLocked) {
+          e.preventDefault();
+          e.returnValue = "";
+        }
+      });
+
+      buildPalette();
+      const savedSessionCode = sessionStorage.getItem("pixel_mural_student_code");
+      if (savedSessionCode) {
+        codeInput.value = savedSessionCode;
+        openTileWithCode(savedSessionCode);
+      }
+    })();
+  </script>
+</body>
+</html>

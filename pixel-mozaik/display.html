@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Élő mozaik megjelenítő — Okostábla nézet</title>
+  <script src="config.js"></script>
+  <style>
+    :root {
+      --bg: #070c18;
+      --surface: #111827;
+      --border: #1f2937;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 0%, #162238 0%, #070c18 75%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 24px;
+      background: rgba(7, 12, 24, 0.85);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      flex-shrink: 0;
+    }
+
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .live-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.16);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #86efac;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      flex-shrink: 0;
+    }
+    .live-dot::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+      animation: pulse 1.8s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: clamp(16px, 1.8vw, 24px);
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .progress-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .progress-bar-wrap {
+      width: clamp(110px, 12vw, 200px);
+      height: 10px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #334155;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #22c55e);
+      transition: width 0.5s ease;
+    }
+    .progress-text {
+      font-size: 14px;
+      font-weight: 700;
+      color: #e2e8f0;
+      white-space: nowrap;
+    }
+    .progress-text span { color: var(--muted); font-weight: 500; font-size: 13px; }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .hud-btn {
+      padding: 7px 13px;
+      border-radius: 9px;
+      border: 1px solid #334155;
+      background: #111827;
+      color: #e2e8f0;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .hud-btn:hover { background: #1e293b; border-color: #64748b; }
+    .hud-btn.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--accent);
+      color: #e0f2fe;
+    }
+
+    .stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 24px 22px;
+      min-height: 0;
+      position: relative;
+    }
+
+    .mural-frame {
+      position: relative;
+      height: 100%;
+      max-height: 100%;
+      max-width: 100%;
+      aspect-ratio: 14 / 9;
+      background: #ffffff;
+      border-radius: 10px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7), 0 0 0 2px rgba(148, 163, 184, 0.25);
+      overflow: hidden;
+    }
+
+    #muralCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+
+    #overlayGrid {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: repeat(14, 1fr);
+      grid-template-rows: repeat(9, 1fr);
+      pointer-events: none;
+    }
+
+    .ov-cell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.25s;
+    }
+
+    .show-grid .ov-cell {
+      box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.12);
+    }
+
+    .picker-mode .ov-cell {
+      box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.35);
+    }
+    .picker-mode .ov-cell.status-free {
+      background: rgba(241, 245, 249, 0.86);
+    }
+    .picker-mode .ov-cell.status-assigned {
+      background: rgba(254, 243, 199, 0.82);
+    }
+    .picker-mode .ov-cell.status-saved,
+    .picker-mode .ov-cell.status-locked {
+      background: rgba(15, 23, 42, 0.22);
+    }
+
+    .ov-num {
+      display: none;
+      font-weight: 900;
+      font-size: clamp(11px, 1.35vw, 20px);
+      line-height: 1;
+      padding: 3px 6px;
+      border-radius: 6px;
+    }
+    .picker-mode .ov-num { display: block; }
+    .picker-mode .ov-cell.status-free .ov-num {
+      color: #0f172a;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(15, 23, 42, 0.15);
+    }
+    .picker-mode .ov-cell.status-assigned .ov-num {
+      color: #92400e;
+      background: rgba(254, 243, 199, 0.95);
+    }
+    .picker-mode .ov-cell.status-saved .ov-num,
+    .picker-mode .ov-cell.status-locked .ov-num {
+      color: #ffffff;
+      background: rgba(15, 23, 42, 0.72);
+      font-size: clamp(10px, 1vw, 15px);
+    }
+
+    .ov-cell.just-updated {
+      animation: tileFlash 2.6s ease-out;
+      z-index: 10;
+    }
+    @keyframes tileFlash {
+      0% { box-shadow: inset 0 0 0 4px #facc15, 0 0 24px #facc15; background: rgba(250, 204, 21, 0.3); }
+      35% { box-shadow: inset 0 0 0 4px #38bdf8, 0 0 20px #38bdf8; background: rgba(56, 189, 248, 0.18); }
+      100% { box-shadow: none; background: transparent; }
+    }
+
+    .picker-legend {
+      display: none;
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid #334155;
+      padding: 8px 18px;
+      border-radius: 14px;
+      font-size: 13px;
+      font-weight: 600;
+      gap: 10px 16px;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      max-width: calc(100% - 32px);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+      z-index: 20;
+    }
+    .picker-legend.visible { display: flex; }
+    .leg-dot {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      margin-right: 6px;
+      vertical-align: -1px;
+    }
+
+    .update-pill {
+      position: absolute;
+      top: 14px;
+      right: 26px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid #facc15;
+      color: #fef08a;
+      padding: 8px 15px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: opacity 0.25s, transform 0.25s;
+      pointer-events: none;
+      z-index: 25;
+    }
+    .update-pill.show { opacity: 1; transform: translateY(0); }
+
+    .demo-tag {
+      display: none;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: #422006;
+      color: #fde68a;
+      border: 1px solid #854d0e;
+    }
+  </style>
+</head>
+<body>
+  <header class="hud">
+    <div class="hud-left">
+      <span class="live-dot">ÉLŐ</span>
+      <span id="demoTag" class="demo-tag">DEMÓ MÓD</span>
+      <div class="title-group">
+        <h1 id="projectTitle">Közösségi Pixel Art Mozaik</h1>
+      </div>
+    </div>
+
+    <div class="progress-group">
+      <div class="progress-bar-wrap">
+        <div id="progressFill" class="progress-fill"></div>
+      </div>
+      <div id="progressText" class="progress-text">0 / 126 <span>elkészült</span></div>
+    </div>
+
+    <div class="hud-right">
+      <button id="pickerBtn" class="hud-btn" type="button" title="Gyorsbillentyű: N">🔢 Csempeszámok</button>
+      <button id="gridBtn" class="hud-btn" type="button" title="Gyorsbillentyű: G">⊞ Rács</button>
+      <button id="fullscreenBtn" class="hud-btn" type="button" title="Gyorsbillentyű: F">⛶ Teljes képernyő</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div id="muralFrame" class="mural-frame">
+      <canvas id="muralCanvas"></canvas>
+      <div id="overlayGrid"></div>
+    </div>
+
+    <div id="updatePill" class="update-pill">✨ Csempe frissült!</div>
+
+    <div id="pickerLegend" class="picker-legend">
+      <span><span class="leg-dot" style="background:#f1f5f9; border:1px solid #94a3b8;"></span>Fehér = Szabadon választható</span>
+      <span><span class="leg-dot" style="background:#f59e0b;"></span>Sárga = Kiosztva / Készül</span>
+      <span><span class="leg-dot" style="background:#22c55e;"></span>Kép = Mentve</span>
+      <span style="color:#94a3b8;">Kérd a választott csempeszám kódját a tanártól!</span>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const CFG = window.PIXEL_MURAL_CONFIG;
+      const API = window.PIXEL_MURAL_API;
+      const S = CFG.TILE_SIZE;
+
+      const muralFrame = document.getElementById("muralFrame");
+      const muralCanvas = document.getElementById("muralCanvas");
+      const ctx = muralCanvas.getContext("2d");
+      const overlayGrid = document.getElementById("overlayGrid");
+      const progressFill = document.getElementById("progressFill");
+      const progressText = document.getElementById("progressText");
+      const pickerBtn = document.getElementById("pickerBtn");
+      const gridBtn = document.getElementById("gridBtn");
+      const fullscreenBtn = document.getElementById("fullscreenBtn");
+      const pickerLegend = document.getElementById("pickerLegend");
+      const updatePill = document.getElementById("updatePill");
+      const demoTag = document.getElementById("demoTag");
+
+      document.getElementById("projectTitle").textContent = CFG.PROJECT_TITLE;
+      if (API.isDemoMode) demoTag.style.display = "inline-block";
+
+      const SCALE = 6;
+      muralCanvas.width = CFG.COLS * S * SCALE;
+      muralCanvas.height = CFG.ROWS * S * SCALE;
+
+      const overlayCells = [];
+      for (let n = 1; n <= CFG.TOTAL_TILES; n++) {
+        const cell = document.createElement("div");
+        cell.className = "ov-cell status-free";
+        const num = document.createElement("span");
+        num.className = "ov-num";
+        num.textContent = n;
+        cell.appendChild(num);
+        overlayGrid.appendChild(cell);
+        overlayCells.push(cell);
+      }
+
+      let prevPixels = {};
+      let firstLoad = true;
+      let pillTimer = null;
+
+      function showUpdateBanner(changedNums) {
+        if (!changedNums.length) return;
+        const label = changedNums.length === 1
+          ? `✨ A(z) #${changedNums[0]} csempe frissült!`
+          : `✨ ${changedNums.length} csempe frissült (${changedNums.slice(0, 4).map((n) => "#" + n).join(", ")}${changedNums.length > 4 ? "…" : ""})`;
+        updatePill.textContent = label;
+        updatePill.classList.add("show");
+        if (pillTimer) clearTimeout(pillTimer);
+        pillTimer = setTimeout(() => updatePill.classList.remove("show"), 3200);
+      }
+
+      function renderBoard(tiles) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, muralCanvas.width, muralCanvas.height);
+
+        let completed = 0;
+        let assigned = 0;
+        const changedNums = [];
+
+        tiles.forEach((t) => {
+          const ox = (t.col - 1) * S * SCALE;
+          const oy = (t.row - 1) * S * SCALE;
+          API.drawTileToContext(ctx, t.pixels, ox, oy, SCALE, "#ffffff");
+
+          if (t.status === "saved" || t.status === "locked") completed++;
+          else if (t.status === "assigned") assigned++;
+
+          const cell = overlayCells[t.n - 1];
+          if (cell) {
+            cell.classList.remove("status-free", "status-assigned", "status-saved", "status-locked");
+            cell.classList.add("status-" + t.status);
+
+            if (!firstLoad && prevPixels[t.n] !== undefined && prevPixels[t.n] !== t.pixels) {
+              changedNums.push(t.n);
+              cell.classList.remove("just-updated");
+              void cell.offsetWidth;
+              cell.classList.add("just-updated");
+            }
+          }
+          prevPixels[t.n] = t.pixels;
+        });
+
+        const pct = Math.round((completed / CFG.TOTAL_TILES) * 100);
+        progressFill.style.width = pct + "%";
+        progressText.innerHTML = `${completed} / ${CFG.TOTAL_TILES} <span>elkészült${assigned ? ` • ${assigned} folyamatban` : ""}</span>`;
+
+        if (!firstLoad && changedNums.length) {
+          showUpdateBanner(changedNums);
+        }
+        firstLoad = false;
+      }
+
+      async function poll() {
+        try {
+          const res = await API.getBoard();
+          if (res && res.ok && Array.isArray(res.tiles)) {
+            renderBoard(res.tiles);
+          }
+        } catch (_) {}
+      }
+
+      function togglePickerMode() {
+        const active = muralFrame.classList.toggle("picker-mode");
+        pickerBtn.classList.toggle("active", active);
+        pickerLegend.classList.toggle("visible", active);
+      }
+
+      function toggleGridMode() {
+        const active = muralFrame.classList.toggle("show-grid");
+        gridBtn.classList.toggle("active", active);
+      }
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen && document.exitFullscreen().catch(() => {});
+        }
+      }
+
+      pickerBtn.addEventListener("click", togglePickerMode);
+      gridBtn.addEventListener("click", toggleGridMode);
+      fullscreenBtn.addEventListener("click", toggleFullscreen);
+
+      window.addEventListener("keydown", (e) => {
+        const k = e.key.toLowerCase();
+        if (k === "n") togglePickerMode();
+        else if (k === "g") toggleGridMode();
+        else if (k === "f") toggleFullscreen();
+      });
+
+      window.addEventListener("storage", () => {
+        if (API.isDemoMode) poll();
+      });
+
+      function resizeFrame() {
+        const stage = document.querySelector(".stage");
+        const padX = 48;
+        const padY = 40;
+        const availW = Math.max(200, stage.clientWidth - padX);
+        const availH = Math.max(150, stage.clientHeight - padY);
+        const ratio = CFG.COLS / CFG.ROWS;
+        let w = availW;
+        let h = w / ratio;
+        if (h > availH) {
+          h = availH;
+          w = h * ratio;
+        }
+        muralFrame.style.width = Math.floor(w) + "px";
+        muralFrame.style.height = Math.floor(h) + "px";
+      }
+
+      window.addEventListener("resize", resizeFrame);
+      resizeFrame();
+      poll();
+      setInterval(() => {
+        if (document.visibilityState === "visible") poll();
+      }, CFG.DISPLAY_POLL_MS || 5000);
+    })();
+  </script>
+</body>
+</html>
