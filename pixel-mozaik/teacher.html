@@ -793,6 +793,20 @@
           <input id="expSubtitle" type="text" />
         </div>
         <div class="field">
+          <label for="expMode">Üres csempék kezelése</label>
+          <select id="expMode">
+            <option value="compact" selected>Üres csempék elhagyása — tömörített rács (Ajánlott)</option>
+            <option value="original-filled">Eredeti 14×9 elrendezés — üres csempék elrejtve</option>
+            <option value="all">Mind a 126 csempe (üresekkel együtt)</option>
+          </select>
+        </div>
+        <div class="field" id="expColsField">
+          <label for="expCols">Tömörített rács oszlopszám</label>
+          <select id="expCols">
+            <option value="auto">Automatikus optimális rács</option>
+          </select>
+        </div>
+        <div class="field">
           <label for="expTheme">Poszter háttérszíne</label>
           <select id="expTheme">
             <option value="light">Hófehér papír (nyomtatáshoz ajánlott)</option>
@@ -808,6 +822,8 @@
         </div>
       </div>
 
+      <div id="expSummary" style="margin-bottom:10px; font-size:13px; color:#86efac; font-weight:600; text-align:center;"></div>
+
       <div class="poster-preview-wrap">
         <canvas id="exportPreviewCanvas" width="840" height="1188"></canvas>
       </div>
@@ -815,7 +831,7 @@
       <div class="export-buttons">
         <button id="dlSvgBtn" class="btn btn-green" type="button">⬇️ A2 álló SVG letöltése (420 × 594 mm — Ajánlott)</button>
         <button id="dlPngA2Btn" class="btn btn-primary" type="button">⬇️ A2 álló 300 DPI PNG letöltése (4961 × 7016 px)</button>
-        <button id="dlPngRawBtn" class="btn" type="button">⬇️ Nyers mozaik PNG (4200 × 2700 px)</button>
+        <button id="dlPngRawBtn" class="btn" type="button">⬇️ Nyers mozaik PNG</button>
       </div>
     </div>
   </div>
@@ -890,6 +906,10 @@
       const closeExportBtn = document.getElementById("closeExportBtn");
       const expTitle = document.getElementById("expTitle");
       const expSubtitle = document.getElementById("expSubtitle");
+      const expMode = document.getElementById("expMode");
+      const expColsField = document.getElementById("expColsField");
+      const expCols = document.getElementById("expCols");
+      const expSummary = document.getElementById("expSummary");
       const expTheme = document.getElementById("expTheme");
       const expGrid = document.getElementById("expGrid");
       const exportPreviewCanvas = document.getElementById("exportPreviewCanvas");
@@ -1263,14 +1283,151 @@
       });
 
       // ---- A2 ÁLLÓ Nyomtatás Exportáló (420mm × 594mm) ----
-      // Fent: 14×9 fekvő pixel art mozaik | Alatta: azonos méretű 14×9 fekvő alkotói névrács
+      // Fent: fekvő pixel art mozaik | Alatta: azonos méretű fekvő alkotói névrács
+      // Alapértelmezetten kihagyja az üres (rajz vagy név nélküli) csempéket!
       expTitle.value = CFG.PROJECT_TITLE;
       expSubtitle.value = CFG.PROJECT_SUBTITLE;
+      let subtitleManuallyEdited = false;
+
+      function isTileCompleted(t) {
+        return API.hasAnyPaintedPixel(t.pixels) && Boolean(t.note && t.note.trim().length > 0);
+      }
+
+      // A2 álló lapra optimális oszlopszám kiválasztása N kitöltött csempéhez
+      function chooseBestCols(n) {
+        if (n <= 0) return CFG.COLS;
+        if (n <= 4) return n;
+        let bestCols = Math.min(n, CFG.COLS);
+        let bestScore = -1;
+        const maxC = Math.min(n, 20);
+        for (let c = 1; c <= maxC; c++) {
+          const r = Math.ceil(n / c);
+          // A2 álló lapon egy blokkra jutó elérhető terület: ~410 × 268.5 mm
+          const tileMM = Math.min(410 / c, 268.5 / r);
+          const emptySlots = c * r - n;
+          const score = tileMM * (1 - 0.012 * emptySlots);
+          if (score > bestScore) {
+            bestScore = score;
+            bestCols = c;
+          }
+        }
+        return bestCols;
+      }
+
+      function populateColOptions(completedCount) {
+        const prev = expCols.value || "auto";
+        const autoCols = chooseBestCols(completedCount);
+        const autoRows = Math.max(1, Math.ceil(completedCount / autoCols));
+        const options = [{ val: "auto", label: `Automatikus (${autoCols} × ${autoRows})` }];
+        const seen = new Set([autoCols]);
+
+        // Hasznos alternatív oszlopszámok (köztük az esetleges pontos osztók is, pl. 102 -> 17×6)
+        const candidates = [10, 11, 12, 13, 14, 15, 16, 17, 18];
+        for (let c = 6; c <= 20; c++) {
+          if (completedCount > 0 && completedCount % c === 0 && !candidates.includes(c)) {
+            candidates.push(c);
+          }
+        }
+        candidates.sort((a, b) => a - b);
+
+        candidates.forEach((c) => {
+          if (completedCount <= 0 || c > completedCount) return;
+          if (seen.has(c)) return;
+          seen.add(c);
+          const r = Math.ceil(completedCount / c);
+          const exact = (c * r === completedCount) ? " — teljes téglalap" : "";
+          options.push({ val: String(c), label: `${c} oszlop (${c} × ${r}${exact})` });
+        });
+
+        expCols.innerHTML = "";
+        options.forEach((o) => {
+          const opt = document.createElement("option");
+          opt.value = o.val;
+          opt.textContent = o.label;
+          expCols.appendChild(opt);
+        });
+        if (options.some((o) => o.val === prev)) {
+          expCols.value = prev;
+        } else {
+          expCols.value = "auto";
+        }
+      }
+
+      function computeExportLayout(opts) {
+        const completed = tiles.filter(isTileCompleted);
+        const skippedCount = tiles.length - completed.length;
+
+        if (opts.mode === "all") {
+          return {
+            cols: CFG.COLS,
+            rows: CFG.ROWS,
+            totalShown: tiles.length,
+            completedCount: completed.length,
+            skippedCount: 0,
+            isCompact: false,
+            items: tiles.map((t) => ({
+              tile: t,
+              x: t.col - 1,
+              y: t.row - 1,
+              displayNum: t.n
+            }))
+          };
+        }
+
+        if (opts.mode === "original-filled") {
+          return {
+            cols: CFG.COLS,
+            rows: CFG.ROWS,
+            totalShown: completed.length,
+            completedCount: completed.length,
+            skippedCount: skippedCount,
+            isCompact: false,
+            items: completed.map((t) => ({
+              tile: t,
+              x: t.col - 1,
+              y: t.row - 1,
+              displayNum: t.n
+            }))
+          };
+        }
+
+        // "compact" mód: csak a rajzzal ÉS névvel rendelkező csempék, szorosan elrendezve
+        const n = completed.length;
+        const cols = (opts.colsPref && opts.colsPref !== "auto" && Number(opts.colsPref) > 0)
+          ? Math.min(n || 1, Number(opts.colsPref))
+          : chooseBestCols(n);
+        const rows = Math.max(1, Math.ceil(n / cols));
+
+        const items = completed.map((t, idx) => {
+          const r = Math.floor(idx / cols);
+          const colInRow = idx % cols;
+          const itemsInThisRow = (r === rows - 1) ? (n - r * cols) : cols;
+          const rowCenterShift = (cols - itemsInThisRow) / 2;
+          return {
+            tile: t,
+            x: colInRow + rowCenterShift,
+            y: r,
+            displayNum: idx + 1
+          };
+        });
+
+        return {
+          cols,
+          rows,
+          totalShown: n,
+          completedCount: n,
+          skippedCount,
+          isCompact: true,
+          items
+        };
+      }
 
       function getExportOptions() {
         return {
           title: expTitle.value.trim(),
           subtitle: expSubtitle.value.trim(),
+          mode: expMode.value,
+          colsPref: expCols.value,
           dark: expTheme.value === "dark",
           grid: expGrid.value === "subtle"
         };
@@ -1313,13 +1470,27 @@
         const c = targetCanvas.getContext("2d");
         c.imageSmoothingEnabled = false;
 
+        const layout = computeExportLayout(opts);
+
         c.fillStyle = opts.dark ? "#0f172a" : "#ffffff";
         c.fillRect(0, 0, W, H);
 
-        const artWCells = CFG.COLS * S; // 420
-        const artHCells = CFG.ROWS * S; // 270
+        const titleColor = opts.dark ? "#f8fafc" : "#0f172a";
+        const subColor = opts.dark ? "#94a3b8" : "#475569";
+        const frameColor = opts.dark ? "#334155" : "#94a3b8";
+        const nameCellBg = opts.dark ? "#131c31" : "#f8fafc";
+        const nameCellBorder = opts.dark ? "#334155" : "#cbd5e1";
+        const numColor = opts.dark ? "#64748b" : "#94a3b8";
 
-        // Minimális, nyomdabarát margók (~5 mm A2-n), hogy a mű és a névrács maximálisan kitöltse a lapot
+        if (layout.items.length === 0) {
+          c.textAlign = "center";
+          c.textBaseline = "middle";
+          c.fillStyle = subColor;
+          c.font = `700 ${Math.round(H * 0.022)}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
+          c.fillText("Még nincs olyan csempe, amelyhez rajz és név is tartozik.", W / 2, H / 2);
+          return layout;
+        }
+
         const marginX = Math.round(W * 0.012);
         const hasHeader = Boolean(opts.title || opts.subtitle);
         const topSpace = hasHeader ? Math.round(H * 0.054) : Math.round(H * 0.017);
@@ -1329,20 +1500,13 @@
         const availW = W - marginX * 2;
         const availHPerBlock = (H - topSpace - midGap - bottomMargin) / 2;
 
-        const tilePx = Math.max(10, Math.floor(Math.min(availW / CFG.COLS, availHPerBlock / CFG.ROWS)));
-        const drawW = tilePx * CFG.COLS;
-        const drawH = tilePx * CFG.ROWS;
+        const tilePx = Math.max(10, Math.floor(Math.min(availW / layout.cols, availHPerBlock / layout.rows)));
+        const drawW = tilePx * layout.cols;
+        const drawH = tilePx * layout.rows;
         const ox = Math.floor((W - drawW) / 2);
         const totalStackH = drawH * 2 + midGap;
         const artOy = Math.floor(topSpace + Math.max(0, (H - topSpace - bottomMargin - totalStackH) / 2));
         const namesOy = artOy + drawH + midGap;
-
-        const titleColor = opts.dark ? "#f8fafc" : "#0f172a";
-        const subColor = opts.dark ? "#94a3b8" : "#475569";
-        const frameColor = opts.dark ? "#334155" : "#94a3b8";
-        const nameCellBg = opts.dark ? "#131c31" : "#f8fafc";
-        const nameCellBorder = opts.dark ? "#334155" : "#cbd5e1";
-        const numColor = opts.dark ? "#64748b" : "#94a3b8";
 
         // 1. Kompakt fejléc
         if (hasHeader) {
@@ -1364,38 +1528,39 @@
           }
         }
 
-        // 2. FELSŐ RÉSZ: Fekvő 14×9 pixel art mozaik (1:1 offscreen vászonról éles nearest-neighbor nagyítással)
-        const off = document.createElement("canvas");
-        off.width = artWCells;
-        off.height = artHCells;
-        const octx = off.getContext("2d");
-        octx.fillStyle = "#ffffff";
-        octx.fillRect(0, 0, artWCells, artHCells);
-        tiles.forEach((t) => {
-          API.drawTileToContext(octx, t.pixels, (t.col - 1) * S, (t.row - 1) * S, 1, "#ffffff");
+        // 2. FELSŐ RÉSZ: Csak a megjelenítendő csempék rajzai (éles nearest-neighbor 1:1 offscreen csempéből)
+        const offTile = document.createElement("canvas");
+        offTile.width = S;
+        offTile.height = S;
+        const octx = offTile.getContext("2d");
+        const dividerW = Math.max(1, Math.round(W / 2400));
+        const frameW = Math.max(1, Math.round(W / 1400));
+        const isFullRect = layout.items.length === layout.cols * layout.rows;
+
+        c.imageSmoothingEnabled = false;
+        layout.items.forEach((item) => {
+          const tx = Math.round(ox + item.x * tilePx);
+          const ty = Math.round(artOy + item.y * tilePx);
+          API.drawTileToContext(octx, item.tile.pixels, 0, 0, 1, "#ffffff");
+          c.drawImage(offTile, 0, 0, S, S, tx, ty, tilePx, tilePx);
+
+          if (opts.grid) {
+            c.strokeStyle = opts.dark ? "rgba(15, 23, 42, 0.22)" : "rgba(15, 23, 42, 0.14)";
+            c.lineWidth = dividerW;
+            c.strokeRect(tx + dividerW / 2, ty + dividerW / 2, tilePx - dividerW, tilePx - dividerW);
+          } else if (!isFullRect) {
+            // Ha nem teljes téglalap (pl. elrejtett üres csempék vagy középre igazított utolsó sor), finom külső szegély
+            c.strokeStyle = opts.dark ? "rgba(51, 65, 85, 0.45)" : "rgba(148, 163, 184, 0.35)";
+            c.lineWidth = dividerW;
+            c.strokeRect(tx, ty, tilePx, tilePx);
+          }
         });
 
-        c.fillStyle = "#ffffff";
-        c.fillRect(ox, artOy, drawW, drawH);
-        c.imageSmoothingEnabled = false;
-        c.drawImage(off, 0, 0, artWCells, artHCells, ox, artOy, drawW, drawH);
-
-        if (opts.grid) {
-          c.strokeStyle = opts.dark ? "rgba(15, 23, 42, 0.22)" : "rgba(15, 23, 42, 0.14)";
-          c.lineWidth = Math.max(1, Math.round(W / 2400));
-          for (let col = 1; col < CFG.COLS; col++) {
-            const x = ox + col * tilePx;
-            c.beginPath(); c.moveTo(x, artOy); c.lineTo(x, artOy + drawH); c.stroke();
-          }
-          for (let row = 1; row < CFG.ROWS; row++) {
-            const y = artOy + row * tilePx;
-            c.beginPath(); c.moveTo(ox, y); c.lineTo(ox + drawW, y); c.stroke();
-          }
+        if (isFullRect) {
+          c.strokeStyle = frameColor;
+          c.lineWidth = frameW;
+          c.strokeRect(ox - frameW / 2, artOy - frameW / 2, drawW + frameW, drawH + frameW);
         }
-
-        c.strokeStyle = frameColor;
-        c.lineWidth = Math.max(1, Math.round(W / 1400));
-        c.strokeRect(ox - c.lineWidth / 2, artOy - c.lineWidth / 2, drawW + c.lineWidth, drawH + c.lineWidth);
 
         // 3. KÖZÉPSŐ FELIRAT az alkotói rács fölött
         c.textAlign = "center";
@@ -1405,38 +1570,31 @@
         c.font = `700 ${midLabelSize}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
         c.fillText("Alkotók névsora (a fenti csempék elrendezése szerint)", W / 2, artOy + drawH + midGap * 0.54);
 
-        // 4. ALSÓ RÉSZ: Azonos méretű fekvő 14×9 alkotói névrács
+        // 4. ALSÓ RÉSZ: Azonos elrendezésű alkotói névrács (üres csempék nélkül!)
         const tileW = tilePx;
         const tileH = tilePx;
-
-        c.fillStyle = nameCellBg;
-        c.fillRect(ox, namesOy, drawW, drawH);
-
-        c.strokeStyle = nameCellBorder;
-        c.lineWidth = Math.max(1, Math.round(W / 2000));
-        for (let col = 0; col <= CFG.COLS; col++) {
-          const x = ox + col * tileW;
-          c.beginPath(); c.moveTo(x, namesOy); c.lineTo(x, namesOy + drawH); c.stroke();
-        }
-        for (let row = 0; row <= CFG.ROWS; row++) {
-          const y = namesOy + row * tileH;
-          c.beginPath(); c.moveTo(ox, y); c.lineTo(ox + drawW, y); c.stroke();
-        }
-
         const numFontSize = Math.max(6, Math.round(tileH * 0.13));
         const baseNameFont = Math.max(7, Math.round(tileH * 0.19));
+        const cellBorderW = Math.max(1, Math.round(W / 2000));
 
-        tiles.forEach((t) => {
-          const cx = ox + (t.col - 1) * tileW;
-          const cy = namesOy + (t.row - 1) * tileH;
+        layout.items.forEach((item) => {
+          const cx = Math.round(ox + item.x * tileW);
+          const cy = Math.round(namesOy + item.y * tileH);
+
+          c.fillStyle = nameCellBg;
+          c.fillRect(cx, cy, tileW, tileH);
+
+          c.strokeStyle = nameCellBorder;
+          c.lineWidth = cellBorderW;
+          c.strokeRect(cx, cy, tileW, tileH);
 
           c.textAlign = "left";
           c.textBaseline = "top";
           c.fillStyle = numColor;
           c.font = `700 ${numFontSize}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
-          c.fillText(String(t.n), cx + tileW * 0.07, cy + tileH * 0.06);
+          c.fillText(String(item.displayNum), cx + tileW * 0.07, cy + tileH * 0.06);
 
-          const author = (t.note || "").trim();
+          const author = (item.tile.note || "").trim();
           if (author) {
             const lines = wrapNameLines(author, 11);
             let fontSize = lines.length >= 3 ? Math.round(baseNameFont * 0.82) : baseNameFont;
@@ -1465,17 +1623,20 @@
           }
         });
 
-        c.strokeStyle = frameColor;
-        c.lineWidth = Math.max(1, Math.round(W / 1400));
-        c.strokeRect(ox - c.lineWidth / 2, namesOy - c.lineWidth / 2, drawW + c.lineWidth, drawH + c.lineWidth);
+        if (isFullRect) {
+          c.strokeStyle = frameColor;
+          c.lineWidth = frameW;
+          c.strokeRect(ox - frameW / 2, namesOy - frameW / 2, drawW + frameW, drawH + frameW);
+        }
+
+        return layout;
       }
 
       function buildA2Svg(opts) {
         // Pontos A2 ÁLLÓ méret milliméterben: 420mm × 594mm (maximális kitöltés, ~5mm nyomdai margó)
         const W = 420;
         const H = 594;
-        const artWCells = CFG.COLS * S; // 420
-        const artHCells = CFG.ROWS * S; // 270
+        const layout = computeExportLayout(opts);
 
         const marginX = 5;
         const hasHeader = Boolean(opts.title || opts.subtitle);
@@ -1485,9 +1646,10 @@
 
         const availW = W - marginX * 2; // 410 mm
         const availHPerBlock = (H - topSpace - midGap - bottomMargin) / 2; // 268.5 mm
-        const pxMM = Math.min(availW / artWCells, availHPerBlock / artHCells); // ~0.976 mm / pixel
-        const drawW = artWCells * pxMM; // 410 mm (97.6% szélesség)
-        const drawH = artHCells * pxMM; // 263.57 mm (mindkét blokk!)
+        const tileMM = Math.min(availW / layout.cols, availHPerBlock / layout.rows);
+        const pxMM = tileMM / S;
+        const drawW = tileMM * layout.cols;
+        const drawH = tileMM * layout.rows;
         const ox = (W - drawW) / 2;
         const totalStackH = drawH * 2 + midGap;
         const artOy = topSpace + Math.max(0, (H - topSpace - bottomMargin - totalStackH) / 2);
@@ -1500,6 +1662,7 @@
         const nameCellBg = opts.dark ? "#131c31" : "#f8fafc";
         const nameCellBorder = opts.dark ? "#334155" : "#cbd5e1";
         const numColor = opts.dark ? "#64748b" : "#94a3b8";
+        const isFullRect = layout.items.length === layout.cols * layout.rows;
 
         const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         const fmt = (n) => Number(n.toFixed(3));
@@ -1508,6 +1671,12 @@
         parts.push(`<?xml version="1.0" encoding="UTF-8"?>`);
         parts.push(`<svg xmlns="http://www.w3.org/2000/svg" width="420mm" height="594mm" viewBox="0 0 ${W} ${H}">`);
         parts.push(`<rect width="${W}" height="${H}" fill="${bg}" />`);
+
+        if (layout.items.length === 0) {
+          parts.push(`<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" fill="${subColor}">Még nincs olyan csempe, amelyhez rajz és név is tartozik.</text>`);
+          parts.push(`</svg>`);
+          return parts.join("\n");
+        }
 
         // 1. Kompakt fejléc
         if (hasHeader) {
@@ -1522,14 +1691,14 @@
           }
         }
 
-        // 2. Felső fekvő pixel art mozaik
+        // 2. Felső pixel art mozaik (csak a megjelenítendő csempék!)
         parts.push(`<g shape-rendering="crispEdges">`);
-        parts.push(`<rect x="${fmt(ox)}" y="${fmt(artOy)}" width="${fmt(drawW)}" height="${fmt(drawH)}" fill="#ffffff" />`);
+        layout.items.forEach((item) => {
+          const tx = ox + item.x * tileMM;
+          const ty = artOy + item.y * tileMM;
+          parts.push(`<rect x="${fmt(tx)}" y="${fmt(ty)}" width="${fmt(tileMM)}" height="${fmt(tileMM)}" fill="#ffffff" />`);
 
-        tiles.forEach((t) => {
-          const str = API.sanitizePixels(t.pixels);
-          const baseCol = (t.col - 1) * S;
-          const baseRow = (t.row - 1) * S;
+          const str = API.sanitizePixels(item.tile.pixels);
           for (let y = 0; y < S; y++) {
             let x = 0;
             while (x < S) {
@@ -1540,8 +1709,8 @@
               }
               let run = 1;
               while (x + run < S && str[y * S + x + run] === ch) run++;
-              const rx = ox + (baseCol + x) * pxMM;
-              const ry = artOy + (baseRow + y) * pxMM;
+              const rx = tx + x * pxMM;
+              const ry = ty + y * pxMM;
               parts.push(`<rect x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(run * pxMM)}" height="${fmt(pxMM)}" fill="${API.CHAR_TO_HEX[ch]}" />`);
               x += run;
             }
@@ -1549,73 +1718,74 @@
         });
         parts.push(`</g>`);
 
-        if (opts.grid) {
-          parts.push(`<g stroke="${opts.dark ? "rgba(15,23,42,0.22)" : "rgba(15,23,42,0.14)"}" stroke-width="0.22">`);
-          for (let col = 1; col < CFG.COLS; col++) {
-            const x = fmt(ox + col * S * pxMM);
-            parts.push(`<line x1="${x}" y1="${fmt(artOy)}" x2="${x}" y2="${fmt(artOy + drawH)}" />`);
-          }
-          for (let row = 1; row < CFG.ROWS; row++) {
-            const y = fmt(artOy + row * S * pxMM);
-            parts.push(`<line x1="${fmt(ox)}" y1="${y}" x2="${fmt(ox + drawW)}" y2="${y}" />`);
-          }
+        if (opts.grid || !isFullRect) {
+          const strokeCol = opts.grid
+            ? (opts.dark ? "rgba(15,23,42,0.22)" : "rgba(15,23,42,0.14)")
+            : (opts.dark ? "rgba(51,65,85,0.45)" : "rgba(148,163,184,0.35)");
+          parts.push(`<g fill="none" stroke="${strokeCol}" stroke-width="0.22">`);
+          layout.items.forEach((item) => {
+            const tx = ox + item.x * tileMM;
+            const ty = artOy + item.y * tileMM;
+            parts.push(`<rect x="${fmt(tx)}" y="${fmt(ty)}" width="${fmt(tileMM)}" height="${fmt(tileMM)}" />`);
+          });
           parts.push(`</g>`);
         }
 
-        parts.push(`<rect x="${fmt(ox)}" y="${fmt(artOy)}" width="${fmt(drawW)}" height="${fmt(drawH)}" fill="none" stroke="${frameColor}" stroke-width="0.55" />`);
+        if (isFullRect) {
+          parts.push(`<rect x="${fmt(ox)}" y="${fmt(artOy)}" width="${fmt(drawW)}" height="${fmt(drawH)}" fill="none" stroke="${frameColor}" stroke-width="0.55" />`);
+        }
 
         // 3. Középső elválasztó cím
         parts.push(`<text x="${W / 2}" y="${fmt(artOy + drawH + midGap * 0.66)}" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Arial, sans-serif" font-size="6.4" font-weight="700" fill="${subColor}">Alkotók névsora (a fenti csempék elrendezése szerint)</text>`);
 
-        // 4. Alsó fekvő 14×9 alkotói névrács
-        const tileW = drawW / CFG.COLS; // ~29.29 mm
-        const tileH = drawH / CFG.ROWS; // ~29.29 mm
-
-        parts.push(`<rect x="${fmt(ox)}" y="${fmt(namesOy)}" width="${fmt(drawW)}" height="${fmt(drawH)}" fill="${nameCellBg}" />`);
-        parts.push(`<g stroke="${nameCellBorder}" stroke-width="0.3">`);
-        for (let col = 1; col < CFG.COLS; col++) {
-          const x = fmt(ox + col * tileW);
-          parts.push(`<line x1="${x}" y1="${fmt(namesOy)}" x2="${x}" y2="${fmt(namesOy + drawH)}" />`);
-        }
-        for (let row = 1; row < CFG.ROWS; row++) {
-          const y = fmt(namesOy + row * tileH);
-          parts.push(`<line x1="${fmt(ox)}" y1="${y}" x2="${fmt(ox + drawW)}" y2="${y}" />`);
-        }
-        parts.push(`</g>`);
+        // 4. Alsó alkotói névrács (pontosan a felső csempék helyén!)
+        const numSizeMM = Math.max(2.6, Math.min(4.0, tileMM * 0.11));
+        const baseNameMM = Math.max(3.4, Math.min(6.2, tileMM * 0.165));
 
         parts.push(`<g font-family="system-ui, -apple-system, Segoe UI, Arial, sans-serif">`);
-        tiles.forEach((t) => {
-          const cx = ox + (t.col - 1) * tileW;
-          const cy = namesOy + (t.row - 1) * tileH;
+        layout.items.forEach((item) => {
+          const cx = ox + item.x * tileMM;
+          const cy = namesOy + item.y * tileMM;
 
-          parts.push(`<text x="${fmt(cx + 1.8)}" y="${fmt(cy + 4.3)}" font-size="3.1" font-weight="700" fill="${numColor}">${t.n}</text>`);
+          parts.push(`<rect x="${fmt(cx)}" y="${fmt(cy)}" width="${fmt(tileMM)}" height="${fmt(tileMM)}" fill="${nameCellBg}" stroke="${nameCellBorder}" stroke-width="0.3" />`);
+          parts.push(`<text x="${fmt(cx + tileMM * 0.07)}" y="${fmt(cy + tileMM * 0.15)}" font-size="${fmt(numSizeMM)}" font-weight="700" fill="${numColor}">${item.displayNum}</text>`);
 
-          const author = (t.note || "").trim();
+          const author = (item.tile.note || "").trim();
           if (author) {
             const lines = wrapNameLines(author, 11);
             const maxChars = Math.max(...lines.map((l) => l.length), 1);
-            let fontSize = lines.length >= 3 ? 4.0 : 4.8;
-            if (maxChars > 9) fontSize = Math.min(fontSize, 38 / maxChars);
+            let fontSize = lines.length >= 3 ? baseNameMM * 0.84 : baseNameMM;
+            if (maxChars > 9) fontSize = Math.min(fontSize, (tileMM * 1.32) / maxChars);
             const lineH = fontSize * 1.25;
             const totalH = lineH * lines.length;
-            const firstY = cy + tileH * 0.56 - totalH / 2 + fontSize * 0.82;
+            const firstY = cy + tileMM * 0.56 - totalH / 2 + fontSize * 0.82;
 
-            parts.push(`<text x="${fmt(cx + tileW / 2)}" text-anchor="middle" font-size="${fmt(fontSize)}" font-weight="700" fill="${titleColor}">`);
+            parts.push(`<text x="${fmt(cx + tileMM / 2)}" text-anchor="middle" font-size="${fmt(fontSize)}" font-weight="700" fill="${titleColor}">`);
             lines.forEach((ln, idx) => {
-              parts.push(`<tspan x="${fmt(cx + tileW / 2)}" y="${fmt(firstY + idx * lineH)}">${esc(ln)}</tspan>`);
+              parts.push(`<tspan x="${fmt(cx + tileMM / 2)}" y="${fmt(firstY + idx * lineH)}">${esc(ln)}</tspan>`);
             });
             parts.push(`</text>`);
           }
         });
         parts.push(`</g>`);
 
-        parts.push(`<rect x="${fmt(ox)}" y="${fmt(namesOy)}" width="${fmt(drawW)}" height="${fmt(drawH)}" fill="none" stroke="${frameColor}" stroke-width="0.55" />`);
+        if (isFullRect) {
+          parts.push(`<rect x="${fmt(ox)}" y="${fmt(namesOy)}" width="${fmt(drawW)}" height="${fmt(drawH)}" fill="none" stroke="${frameColor}" stroke-width="0.55" />`);
+        }
+
         parts.push(`</svg>`);
         return parts.join("\n");
       }
 
       function updateExportPreview() {
-        renderA2PosterToCanvas(exportPreviewCanvas, getExportOptions());
+        const opts = getExportOptions();
+        expColsField.style.display = opts.mode === "compact" ? "flex" : "none";
+        const layout = renderA2PosterToCanvas(exportPreviewCanvas, opts);
+        if (opts.mode === "all") {
+          expSummary.textContent = `Mind a ${layout.totalShown} csempe megjelenítve (${layout.cols} × ${layout.rows} rács)`;
+        } else {
+          expSummary.textContent = `Exportálásra kerül: ${layout.totalShown} elkészült csempe (rajz + név) • ${layout.skippedCount} üres csempe kihagyva • Rács: ${layout.cols} × ${layout.rows}`;
+        }
       }
 
       function downloadBlob(blob, filename) {
@@ -1630,6 +1800,13 @@
       }
 
       exportModalBtn.addEventListener("click", () => {
+        const completedCount = tiles.filter(isTileCompleted).length;
+        populateColOptions(completedCount);
+        if (!subtitleManuallyEdited) {
+          expSubtitle.value = (expMode.value === "all")
+            ? CFG.PROJECT_SUBTITLE
+            : `${completedCount} alkotó • 30 × 30 pixel`;
+        }
         exportModal.classList.add("open");
         updateExportPreview();
       });
@@ -1638,7 +1815,20 @@
         if (e.target === exportModal) exportModal.classList.remove("open");
       });
 
-      [expTitle, expSubtitle, expTheme, expGrid].forEach((el) => {
+      expSubtitle.addEventListener("input", () => {
+        subtitleManuallyEdited = true;
+        updateExportPreview();
+      });
+      expMode.addEventListener("change", () => {
+        if (!subtitleManuallyEdited) {
+          const completedCount = tiles.filter(isTileCompleted).length;
+          expSubtitle.value = (expMode.value === "all")
+            ? CFG.PROJECT_SUBTITLE
+            : `${completedCount} alkotó • 30 × 30 pixel`;
+        }
+        updateExportPreview();
+      });
+      [expTitle, expCols, expTheme, expGrid].forEach((el) => {
         el.addEventListener("input", updateExportPreview);
         el.addEventListener("change", updateExportPreview);
       });
@@ -1667,19 +1857,26 @@
       });
 
       dlPngRawBtn.addEventListener("click", () => {
+        const opts = getExportOptions();
+        const layout = computeExportLayout(opts);
+        if (layout.items.length === 0) {
+          showToast("Nincs exportálható (rajzzal és névvel rendelkező) csempe.");
+          return;
+        }
         const raw = document.createElement("canvas");
         const scale = 10;
-        raw.width = CFG.COLS * S * scale;
-        raw.height = CFG.ROWS * S * scale;
+        const tilePx = S * scale;
+        raw.width = layout.cols * tilePx;
+        raw.height = layout.rows * tilePx;
         const rctx = raw.getContext("2d");
-        rctx.fillStyle = "#ffffff";
+        rctx.fillStyle = opts.dark ? "#0f172a" : "#ffffff";
         rctx.fillRect(0, 0, raw.width, raw.height);
-        tiles.forEach((t) => {
-          API.drawTileToContext(rctx, t.pixels, (t.col - 1) * S * scale, (t.row - 1) * S * scale, scale, "#ffffff");
+        layout.items.forEach((item) => {
+          API.drawTileToContext(rctx, item.tile.pixels, Math.round(item.x * tilePx), Math.round(item.y * tilePx), scale, "#ffffff");
         });
         raw.toBlob((blob) => {
-          if (blob) downloadBlob(blob, "kozossegi-pixel-mozaik-nyers-4200x2700.png");
-          showToast("Nyers mozaik PNG letöltve");
+          if (blob) downloadBlob(blob, `kozossegi-pixel-mozaik-nyers-${raw.width}x${raw.height}.png`);
+          showToast(`Nyers mozaik PNG letöltve (${layout.totalShown} csempe)`);
         }, "image/png");
       });
 
